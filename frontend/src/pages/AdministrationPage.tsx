@@ -275,7 +275,7 @@ function CreateUserForm({
   const [success, setSuccess] = useState<string | null>(null);
   const [successSeverity, setSuccessSeverity] = useState<"success" | "warning">("success");
   const usernameValid = isOracleIdentifier(username);
-  const passwordValid = password.length >= 12 && !/[\u0000-\u001f\u007f]/.test(password);
+  const passwordValid = password.length >= 4 ;
   const valid = Boolean(serverId && adminPassword) && usernameValid && passwordValid && password === confirmPassword;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -321,7 +321,7 @@ function CreateUserForm({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={password.length > 0 && !passwordValid}
-          helperText="Use at least 12 characters and avoid control characters."
+          helperText="Use at least 4 characters and avoid control characters."
           autoComplete="new-password"
         />
         <TextField

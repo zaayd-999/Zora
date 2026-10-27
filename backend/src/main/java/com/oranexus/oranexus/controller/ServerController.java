@@ -9,6 +9,7 @@ import com.oranexus.oranexus.model.TableCreationResult;
 import com.oranexus.oranexus.model.UserCreationResult;
 import com.oranexus.oranexus.service.ConnectivityService;
 import com.oranexus.oranexus.service.OracleDashboardService;
+import com.oranexus.oranexus.service.OracleUserService;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
@@ -30,13 +31,16 @@ public class ServerController {
     private final List<Server> servers = new CopyOnWriteArrayList<>();
     private final ConnectivityService connectivityService;
     private final OracleDashboardService dashboardService;
+    private final OracleUserService userService;
 
     public ServerController(
             ConnectivityService connectivityService,
-            OracleDashboardService dashboardService
+            OracleDashboardService dashboardService,
+            OracleUserService userService
     ) {
         this.connectivityService = connectivityService;
         this.dashboardService = dashboardService;
+        this.userService = userService;
     }
 
     @QueryMapping
@@ -68,6 +72,7 @@ public class ServerController {
         );
         servers.add(server);
         dashboardService.registerConnection(server, input.username(), input.password());
+        userService.registerConnection(server, input.username(), input.password());
         return server;
     }
 
@@ -88,7 +93,7 @@ public class ServerController {
             @Argument String password,
             @Argument String adminPassword
     ) throws SQLException {
-        return dashboardService.createUser(serverId, username, password, adminPassword);
+        return userService.createUser(serverId, username, password, adminPassword);
     }
 
     @SchemaMapping(typeName = "Server")
