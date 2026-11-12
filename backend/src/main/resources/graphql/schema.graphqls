@@ -2,6 +2,7 @@ type Query {
     message: String
     servers: [Server!]!
     dashboard(serverId: ID!, range: String = "1h"): DashboardOverview!
+    tables(serverId: ID!): [SchemaTable!]!
 }
 
 type DashboardOverview {
@@ -24,6 +25,12 @@ type DashboardOverview {
 type TableCreationResult {
     tableName: String!
     created: Boolean!
+}
+
+type SchemaTable {
+    name: String!
+    numRows: Float
+    tablespace: String
 }
 
 type UserCreationResult {
@@ -83,4 +90,135 @@ type Mutation {
     addServer(input: ServerInput!): Server!
     createOracleTable(serverId: ID!, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
     createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!): UserCreationResult!
+}
+
+
+enum OpenMode {
+    READ_WRITE
+    READ_ONLY
+    MOUNTED 
+    MIGRATE
+}
+
+enum JobStatus {
+    RUNNING
+    DONE 
+    FAILED
+}
+
+
+type CdbInfo {
+    name : String!,
+    version : String!,
+    status : String!,
+    openMode : String!,
+    logMode: String!,
+    role: String!,
+    charset: String!,
+    uptimeSeconds: Int!,
+    host: String!,
+    isCdb: Boolean! 
+}
+
+type Job { 
+    id: ID!, 
+    status: JobStatus!, 
+    message: String,
+    errorCode: String,
+    errorMessage: String 
+}
+
+type SqlPreview {
+    sql: String!
+}
+
+type OperationLogEntry {
+    id: ID!,
+    timestamp: String!,
+    user: String!,
+    action: String!,
+    target: String!,
+    status: String!,
+    errorCode: String
+}
+
+extend type Query {
+    cdbInfo : CdbInfo!
+    pdbs: [Pdb!]!
+    pdb(name: String!): Pdb
+    pdbDatafiles(name: String!): [Datafile!]!
+    pdbServices(name: String!): [Service!]!
+    pdbSessions(name: String!): [Session!]!
+    sqlPreview(action: PdbAction!, input: PdbActionInput!): SqlPreview!
+    job(id: ID!): Job!
+    operationLog(limit: Int = 50): [OperationLogEntry!]!
+}
+
+extend type Mutation {
+  openPdb(name: String!, mode: OpenMode!): Job!
+  closePdb(name: String!, immediate: Boolean = false): Job!
+  savePdbState(name: String!): Job!
+  createPdb(input: CreatePdbInput!): Job!
+  dropPdb(name: String!, includingDatafiles: Boolean!): Job!
+}
+
+type Pdb {
+    name: String!
+    conId: Int!
+    openMode: OpenMode!
+    restricted: Boolean!
+    sizeBytes: Float
+    createdAt: String
+    status: String!
+    savedState: String
+    activeSessions: Int
+}
+
+type Datafile {
+    fileName: String!
+    tablespaceName: String!
+    sizeBytes: Float!
+    freeBytes: Float!
+    status: String!
+}
+
+type Service {
+    name: String!
+    network: String
+    status: String!
+}
+
+type Session {
+    sid: Int!
+    serial: Int!
+    username: String
+    status: String!
+    program: String
+    logonTime: String
+}
+
+enum PdbAction {
+    OPEN_RW
+    OPEN_RO
+    CLOSE
+    SAVE_STATE
+    DROP
+}
+
+input PdbActionInput {
+    pdbName: String!
+    mode: OpenMode
+    immediate: Boolean
+    adminUser: String
+    adminPassword: String
+    maxSizeBytes: Float
+    openAfterCreate: Boolean
+}
+
+input CreatePdbInput {
+    name: String!
+    adminUser: String!
+    adminPassword: String!
+    maxSizeBytes: Float
+    openAfterCreate: Boolean!
 }

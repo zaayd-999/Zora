@@ -33,12 +33,14 @@ build/
 .vscode/
 
 /src/main/resources/.env
+/src/main/resources/keys/private.pem
+/backend/src/main/resources/keys/private.pem
+/backend/.local-keys/
 
-
-####### Frontend 
-
+####### Frontend
 **/node_modules/
 **/dist/
+
 # ===== Backend =====
 **/target/
 **/build/
@@ -53,8 +55,6 @@ build/
 **/application-local.properties
 
 # ===== Frontend =====
-**/node_modules/
-**/dist/
 
 # Logs
 *.log

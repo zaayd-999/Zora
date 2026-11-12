@@ -114,6 +114,10 @@ public class OracleUserService {
             statement.setQueryTimeout(10);
 
             statement.execute(
+                    "ALTER SESSION SET \"_ORACLE_SCRIPT\"=TRUE"
+            );
+            
+            statement.execute(
                     "CREATE USER " + safeUsername
                             + " IDENTIFIED BY " + quotedPassword
             );

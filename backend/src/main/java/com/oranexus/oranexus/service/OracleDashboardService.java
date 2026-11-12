@@ -2,6 +2,7 @@ package com.oranexus.oranexus.service;
 
 import com.oranexus.oranexus.dto.TableColumnInput;
 import com.oranexus.oranexus.model.DashboardOverview;
+import com.oranexus.oranexus.model.SchemaTable;
 import com.oranexus.oranexus.model.Server;
 import com.oranexus.oranexus.model.TableCreationResult;
 import com.oranexus.oranexus.model.UserCreationResult;
@@ -32,6 +33,29 @@ public class OracleDashboardService {
 
     public void registerConnection(Server server, String username, String password) {
         connections.put(server.id(), new RegisteredConnection(server, username, password));
+    }
+
+    public List<SchemaTable> listTables(String serverId) throws SQLException {
+        RegisteredConnection registered = requireConnection(serverId);
+        List<SchemaTable> tables = new ArrayList<>();
+        String sql = """
+                SELECT table_name, num_rows, tablespace_name
+                FROM user_tables
+                ORDER BY table_name
+                """;
+        try (Connection connection = openConnection(registered);
+             Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery(sql)) {
+            while (result.next()) {
+                long numRows = result.getLong("num_rows");
+                tables.add(new SchemaTable(
+                        result.getString("table_name"),
+                        result.wasNull() ? null : numRows,
+                        result.getString("tablespace_name")
+                ));
+            }
+        }
+        return tables;
     }
 
     public TableCreationResult createTable(
@@ -87,6 +111,9 @@ public class OracleDashboardService {
         try (Connection connection = openAdminConnection(registered, adminPassword);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(10);
+            
+            statement.execute("ALTER SESSION SET \"_ORACLE_SCRIPT\"=TRUE");
+            
             statement.execute("CREATE USER " + safeUsername + " IDENTIFIED BY " + quotedPassword);
             try {
                 statement.execute("GRANT CREATE SESSION TO " + safeUsername);

@@ -3,6 +3,7 @@ package com.oranexus.oranexus.controller;
 import com.oranexus.oranexus.dto.ServerInput;
 import com.oranexus.oranexus.dto.TableColumnInput;
 import com.oranexus.oranexus.model.DashboardOverview;
+import com.oranexus.oranexus.model.SchemaTable;
 import com.oranexus.oranexus.model.Server;
 import com.oranexus.oranexus.model.ServerStatus;
 import com.oranexus.oranexus.model.TableCreationResult;
@@ -51,6 +52,11 @@ public class ServerController {
     @QueryMapping
     public DashboardOverview dashboard(@Argument String serverId, @Argument String range) throws SQLException {
         return dashboardService.getDashboard(serverId, range == null ? "1h" : range);
+    }
+
+    @QueryMapping
+    public List<SchemaTable> tables(@Argument String serverId) throws SQLException {
+        return dashboardService.listTables(serverId);
     }
 
     @MutationMapping

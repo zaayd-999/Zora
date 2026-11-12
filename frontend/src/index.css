@@ -10,3 +10,12 @@
   box-sizing: border-box;
   font-family: 'Poppins', sans-serif;
 }
+
+/* Spinner animation used by PDB row actions while a job is running */
+@keyframes pdb-spin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+.spin {
+  animation: pdb-spin 1s linear infinite;
+}
