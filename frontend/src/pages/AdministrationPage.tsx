@@ -2,12 +2,20 @@ import {
   Alert,
   Box,
   Button,
+  Checkbox,
+  Chip,
+  Divider,
+  FormControl,
+  FormControlLabel,
+  FormGroup,
+  FormHelperText,
+  FormLabel,
   MenuItem,
   Paper,
   TextField,
   Typography,
 } from "@mui/material";
-import { Plus, UserPlus } from "lucide-react";
+import { Database, KeyRound, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { createOracleTable, createOracleUser } from "@/graphql/administration";
 import { listServers, type Server } from "@/graphql/servers";
@@ -16,6 +24,13 @@ type Tab = "table" | "user";
 type Column = { name: string; dataType: string };
 
 const tableTypes = ["NUMBER", "VARCHAR2(255)", "DATE", "TIMESTAMP", "CLOB"];
+const userPrivileges = [
+  "CREATE TABLE",
+  "CREATE VIEW",
+  "CREATE SEQUENCE",
+  "CREATE PROCEDURE",
+  "CREATE TRIGGER",
+];
 const isOracleIdentifier = (value: string) => /^[A-Za-z][A-Za-z0-9_]{0,29}$/.test(value);
 
 export default function AdministrationPage({ initialTab = "table" }: { initialTab?: Tab }) {
@@ -50,6 +65,193 @@ export default function AdministrationPage({ initialTab = "table" }: { initialTa
   }, []);
 
   const selectedServer = servers.find((server) => server.id === serverId);
+
+  if (initialTab === "user") {
+    return (
+      <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 3, lg: 4 }, py: 3, color: "#202124" }}>
+        <Box sx={{ maxWidth: 1440, mx: "auto" }}>
+          <Typography color="text.secondary" sx={{ fontSize: 13, mb: 0.75 }}>
+            Oracle workspace / Database management / Users &amp; Roles
+          </Typography>
+          <Box
+            sx={{
+              display: "flex",
+              alignItems: { xs: "flex-start", sm: "center" },
+              justifyContent: "space-between",
+              flexWrap: "wrap",
+              gap: 1.5,
+              mb: 3,
+            }}
+          >
+            <Box>
+              <Typography component="h1" sx={{ fontSize: { xs: 26, md: 30 }, fontWeight: 700 }}>
+                Users &amp; Roles
+              </Typography>
+              <Typography color="text.secondary" sx={{ mt: 0.5 }}>
+                Create database accounts and grant only the access they need.
+              </Typography>
+            </Box>
+            <Chip
+              icon={<ShieldCheck size={16} />}
+              label="Least-privilege workflow"
+              sx={{ bgcolor: "#edf7f0", color: "#28633d", fontWeight: 600 }}
+            />
+          </Box>
+
+          {serverError && <Alert severity="error" sx={{ mb: 2 }}>{serverError}</Alert>}
+
+          <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, borderColor: "#e8e5df", borderRadius: 2 }}>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
+              <Box
+                sx={{
+                  width: 38,
+                  height: 38,
+                  display: "grid",
+                  placeItems: "center",
+                  color: "#bd4937",
+                  bgcolor: "#fff0eb",
+                  borderRadius: 1.5,
+                }}
+              >
+                <Database size={18} />
+              </Box>
+              <Box>
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>
+                  Target database
+                </Typography>
+                <Typography color="text.secondary" sx={{ fontSize: 13 }}>
+                  {selectedServer
+                    ? `${selectedServer.name} · ${selectedServer.host}:${selectedServer.port ?? 1521}`
+                    : "Choose the Oracle instance where the account will be created."}
+                </Typography>
+              </Box>
+            </Box>
+            <Box
+              sx={{
+                display: "grid",
+                gridTemplateColumns: { xs: "1fr", md: "minmax(0, 1fr) minmax(0, 1fr)" },
+                gap: 2,
+                mt: 2.5,
+              }}
+            >
+              <TextField
+                select
+                fullWidth
+                label="Oracle server"
+                value={serverId}
+                onChange={(event) => {
+                  setServerId(event.target.value);
+                  setAdminPassword("");
+                }}
+                disabled={loadingServers || servers.length === 0}
+                helperText="Select the database that will own this account."
+              >
+                {servers.map((server) => (
+                  <MenuItem key={server.id} value={server.id}>
+                    {server.name} — {server.host}:{server.port ?? 1521}
+                  </MenuItem>
+                ))}
+              </TextField>
+              <TextField
+                fullWidth
+                type="password"
+                label="Administrator password"
+                value={adminPassword}
+                onChange={(event) => setAdminPassword(event.target.value)}
+                autoComplete="current-password"
+                helperText="Re-entered for this operation only; it is not saved by the page."
+              />
+            </Box>
+            {!loadingServers && servers.length === 0 && !serverError && (
+              <Alert severity="info" sx={{ mt: 2 }}>
+                Add an Oracle server before creating a database user.
+              </Alert>
+            )}
+          </Paper>
+
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "1fr", lg: "minmax(0, 1.45fr) minmax(300px, 0.85fr)" },
+              gap: 2.5,
+              mt: 2.5,
+              alignItems: "start",
+            }}
+          >
+            <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderColor: "#e8e5df", borderRadius: 2 }}>
+              <CreateUserForm
+                serverId={serverId}
+                adminPassword={adminPassword}
+                serverName={selectedServer?.name ?? ""}
+                compact
+              />
+            </Paper>
+
+            <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, borderColor: "#e8e5df", borderRadius: 2 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1 }}>
+                <ShieldCheck size={18} color="#28633d" />
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>
+                  Privilege policy
+                </Typography>
+              </Box>
+              <Typography color="text.secondary" sx={{ fontSize: 13, mb: 2 }}>
+                Access is explicit and scoped to the new account.
+              </Typography>
+
+              <Box sx={{ p: 1.5, bgcolor: "#f6f5f2", border: "1px solid #eeeae4", borderRadius: 1.5 }}>
+                <Typography sx={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5, color: "#777", mb: 0.75 }}>
+                  REQUIRED TO SIGN IN
+                </Typography>
+                <Chip size="small" icon={<KeyRound size={14} />} label="CREATE SESSION" sx={{ fontWeight: 600 }} />
+              </Box>
+
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mt: 2, mb: 1 }}>
+                Optional schema privileges
+              </Typography>
+              <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                {userPrivileges.map((privilege) => (
+                  <Chip key={privilege} size="small" label={privilege} variant="outlined" />
+                ))}
+              </Box>
+
+              <Divider sx={{ my: 2 }} />
+              <Typography sx={{ fontSize: 12, fontWeight: 700, mb: 0.5 }}>
+                Not available here
+              </Typography>
+              <Typography color="text.secondary" sx={{ fontSize: 13, lineHeight: 1.6 }}>
+                Cross-schema <code>ANY</code> privileges and administrative roles such as <code>DBA</code> are intentionally excluded.
+              </Typography>
+            </Paper>
+          </Box>
+
+          <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, mt: 2.5, borderColor: "#e8e5df", borderRadius: 2 }}>
+            <Box
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                alignItems: { xs: "flex-start", sm: "center" },
+                justifyContent: "space-between",
+                gap: 1.25,
+                mb: 1.5,
+              }}
+            >
+              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <Users size={18} color="#62656c" />
+                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>
+                  Existing users &amp; roles
+                </Typography>
+              </Box>
+              <Chip size="small" label="Directory unavailable" variant="outlined" />
+            </Box>
+            <Divider sx={{ mb: 1.5 }} />
+            <Typography color="text.secondary" sx={{ fontSize: 13, lineHeight: 1.6 }}>
+              The current backend supports creating users, but does not yet expose existing user and role listings or editing.
+            </Typography>
+          </Paper>
+        </Box>
+      </Box>
+    );
+  }
 
   return (
     <Box component="main" sx={{ flex: 1, minWidth: 0, p: { xs: 3, lg: 6 }, color: "#202124" }}>
@@ -262,14 +464,17 @@ function CreateUserForm({
   serverId,
   adminPassword,
   serverName,
+  compact = false,
 }: {
   serverId: string;
   adminPassword: string;
   serverName: string;
+  compact?: boolean;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [privileges, setPrivileges] = useState<string[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -285,12 +490,15 @@ function CreateUserForm({
     setError(null);
     setSuccess(null);
     try {
-      const result = await createOracleUser(serverId, username, password, adminPassword);
+      const result = await createOracleUser(serverId, username, password, adminPassword, privileges);
       setSuccess(`${result.message} ${result.sessionAccessGranted ? `Created on ${serverName}.` : ""}`);
-      setSuccessSeverity(result.sessionAccessGranted ? "success" : "warning");
+      setSuccessSeverity(
+        result.sessionAccessGranted && result.failedPrivileges.length === 0 ? "success" : "warning",
+      );
       setUsername("");
       setPassword("");
       setConfirmPassword("");
+      setPrivileges([]);
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "User creation failed.");
     } finally {
@@ -303,10 +511,19 @@ function CreateUserForm({
       <Typography component="h2" sx={{ fontSize: 18, fontWeight: 600, mb: 2 }}>
         Create database user
       </Typography>
-      <Alert severity="warning" sx={{ mb: 2 }}>
-        The selected Oracle account must have CREATE USER privilege. New accounts receive CREATE SESSION only; no elevated roles are granted.
-      </Alert>
-      <Box sx={{ display: "grid", gap: 2, maxWidth: 560 }}>
+      {!compact && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          The selected Oracle account must be allowed to create users and grant CREATE SESSION plus the selected privileges. Optional privileges are limited to this user&apos;s schema.
+        </Alert>
+      )}
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: { xs: "1fr", sm: "minmax(0, 1fr) minmax(0, 1fr)" },
+          gap: 2,
+          maxWidth: 720,
+        }}
+      >
         <TextField
           label="Username"
           value={username}
@@ -314,6 +531,7 @@ function CreateUserForm({
           error={username.length > 0 && !usernameValid}
           helperText="Start with a letter; use letters, numbers or underscores (up to 30 characters)."
           autoComplete="off"
+          sx={{ gridColumn: { xs: "auto", sm: "1 / -1" } }}
         />
         <TextField
           label="Password"
@@ -334,6 +552,32 @@ function CreateUserForm({
           autoComplete="new-password"
         />
       </Box>
+      <FormControl component="fieldset" sx={{ mt: 2 }}>
+        <FormLabel component="legend">Additional privileges</FormLabel>
+        <FormGroup sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, mt: 0.5 }}>
+          {userPrivileges.map((privilege) => (
+            <FormControlLabel
+              key={privilege}
+              control={
+                <Checkbox
+                  checked={privileges.includes(privilege)}
+                  onChange={(event) => {
+                    setPrivileges((current) =>
+                      event.target.checked
+                        ? [...current, privilege]
+                        : current.filter((item) => item !== privilege),
+                    );
+                  }}
+                />
+              }
+              label={privilege}
+            />
+          ))}
+        </FormGroup>
+        <FormHelperText>
+          CREATE SESSION is mandatory. Avoid broad cross-schema or administrative privileges.
+        </FormHelperText>
+      </FormControl>
       {error && <Alert severity="error" sx={{ mt: 2 }}>{error}</Alert>}
       {success && <Alert severity={successSeverity} sx={{ mt: 2 }}>{success}</Alert>}
       <Button

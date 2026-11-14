@@ -8,7 +8,7 @@ import TopBar from "../components/TopBar";
 import type { Server } from "@/graphql/servers";
 import { listServers } from "@/graphql/servers";
 
-export default function ServersPage() {
+export default function ServersPage({ onLogout }: { onLogout: () => void }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isAddServerOpen, setIsAddServerOpen] = useState(false);
   const [servers, setServers] = useState<Server[]>([]);
@@ -51,6 +51,7 @@ export default function ServersPage() {
       <TopBar
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={toggleSidebar}
+        onLogout={onLogout}
       />
 
       <Box sx={{ display: "flex" }}>

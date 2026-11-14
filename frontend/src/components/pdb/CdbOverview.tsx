@@ -119,7 +119,13 @@ export function CdbOverview({ cdbInfo, cdbLoading, cdbError, pdbs }: Props) {
     );
   }
 
-  if (!cdbInfo) return null;
+  if (!cdbInfo) {
+    return (
+      <Alert severity="info" sx={{ mb: 0 }}>
+        CDB information is not available from the backend.
+      </Alert>
+    );
+  }
 
   const totalPdbs = pdbs.filter((p) => p.name !== 'CDB$ROOT').length;
   const openPdbs = pdbs.filter(

@@ -1,0 +1,53 @@
+export type AuthUser = {
+  id: string;
+  username: string;
+  email: string;
+  createdAt: string;
+};
+
+export type AuthSession = {
+  accessToken: string;
+  refreshToken: string;
+  user: AuthUser;
+};
+
+const AUTH_SESSION_KEY = "oranexus.auth.session";
+
+function isAuthSession(value: unknown): value is AuthSession {
+  if (typeof value !== "object" || value === null) return false;
+
+  const session = value as Partial<AuthSession>;
+  return (
+    typeof session.accessToken === "string" &&
+    typeof session.refreshToken === "string" &&
+    typeof session.user === "object" &&
+    session.user !== null &&
+    typeof session.user.id === "string" &&
+    typeof session.user.username === "string" &&
+    typeof session.user.email === "string" &&
+    typeof session.user.createdAt === "string"
+  );
+}
+
+export function getAuthSession(): AuthSession | null {
+  const storedSession = sessionStorage.getItem(AUTH_SESSION_KEY);
+  if (!storedSession) return null;
+
+  try {
+    const parsed: unknown = JSON.parse(storedSession);
+    if (isAuthSession(parsed)) return parsed;
+  } catch {
+    // Discard malformed session data and require a fresh login.
+  }
+
+  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  return null;
+}
+
+export function saveAuthSession(session: AuthSession): void {
+  sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearAuthSession(): void {
+  sessionStorage.removeItem(AUTH_SESSION_KEY);
+}

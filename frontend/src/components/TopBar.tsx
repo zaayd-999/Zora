@@ -5,6 +5,7 @@ import {
   Avatar,
   Typography,
 } from "@mui/material";
+import LogoutIcon from "@mui/icons-material/Logout";
 
 import SearchIcon from "@mui/icons-material/Search";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
@@ -15,9 +16,10 @@ import MenuIcon from "@mui/icons-material/Menu";
 interface TopBarProps {
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
+  onLogout: () => void;
 }
 
-export default function TopBar({ isSidebarOpen, onToggleSidebar }: TopBarProps) {
+export default function TopBar({ isSidebarOpen, onToggleSidebar, onLogout }: TopBarProps) {
   return (
     <Box
       sx={{
@@ -80,6 +82,10 @@ export default function TopBar({ isSidebarOpen, onToggleSidebar }: TopBarProps) 
 
         <IconButton size="small">
           <NotificationsNoneIcon fontSize="small" />
+        </IconButton>
+
+        <IconButton size="small" onClick={onLogout} aria-label="Sign out" title="Sign out">
+          <LogoutIcon fontSize="small" />
         </IconButton>
 
         <Avatar

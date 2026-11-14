@@ -37,6 +37,8 @@ type UserCreationResult {
     username: String!
     created: Boolean!
     sessionAccessGranted: Boolean!
+    grantedPrivileges: [String!]!
+    failedPrivileges: [String!]!
     message: String!
 }
 
@@ -89,7 +91,7 @@ enum ServerStatus {
 type Mutation {
     addServer(input: ServerInput!): Server!
     createOracleTable(serverId: ID!, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
-    createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!): UserCreationResult!
+    createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!, privileges: [String!]!): UserCreationResult!
 }
 
 
@@ -143,7 +145,7 @@ type OperationLogEntry {
 }
 
 extend type Query {
-    cdbInfo : CdbInfo!
+    cdbInfo : CdbInfo
     pdbs: [Pdb!]!
     pdb(name: String!): Pdb
     pdbDatafiles(name: String!): [Datafile!]!
@@ -198,6 +200,7 @@ type Session {
 }
 
 enum PdbAction {
+    CREATE
     OPEN_RW
     OPEN_RO
     CLOSE

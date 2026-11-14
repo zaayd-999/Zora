@@ -1,3 +1,5 @@
+import { getAuthSession } from "@/graphql/authSession";
+
 type GraphQLResponse<T> = {
   data?: T;
   errors?: Array<{ message: string }>;
@@ -7,11 +9,13 @@ export async function graphqlRequest<T>(
   query: string,
   variables: Record<string, unknown> = {},
 ): Promise<T> {
+  const accessToken = getAuthSession()?.accessToken;
   const response = await fetch("/graphql", {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/graphql-response+json, application/json",
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
     body: JSON.stringify({ query, variables }),
   });

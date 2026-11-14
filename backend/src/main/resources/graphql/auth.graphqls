@@ -1,8 +1,6 @@
-extend type Query {
-    me: User
-}
-
 extend type Mutation {
+    sendRegistrationCode(input: RegistrationCodeInput!): Boolean!
+    verifyRegistrationCode(input: VerifyRegistrationCodeInput!): String!
     register(input: RegisterInput!): AuthPayload!
     login(input: LoginInput!): AuthPayload!
 }
@@ -24,6 +22,16 @@ input RegisterInput {
     username: String!
     email: String!
     password: String!
+    verificationToken: String!
+}
+
+input RegistrationCodeInput {
+    email: String!
+}
+
+input VerifyRegistrationCodeInput {
+    email: String!
+    code: String!
 }
 
 input LoginInput {

@@ -4,6 +4,7 @@ import { graphqlRequest } from '@/graphql/client';
 
 export type OpenMode = 'READ_WRITE' | 'READ_ONLY' | 'MOUNTED' | 'MIGRATE';
 export type JobStatus = 'RUNNING' | 'DONE' | 'FAILED';
+export type PdbActionName = 'CREATE' | 'OPEN_RW' | 'OPEN_RO' | 'CLOSE' | 'SAVE_STATE' | 'DROP';
 
 export type CdbInfo = {
   name: string;
@@ -235,8 +236,8 @@ const DROP_PDB = /* GraphQL */ `
 
 // ─── Query functions ──────────────────────────────────────────────────────────
 
-export async function getCdbInfo(): Promise<CdbInfo> {
-  const data = await graphqlRequest<{ cdbInfo: CdbInfo }>(GET_CDB_INFO);
+export async function getCdbInfo(): Promise<CdbInfo | null> {
+  const data = await graphqlRequest<{ cdbInfo: CdbInfo | null }>(GET_CDB_INFO);
   return data.cdbInfo;
 }
 

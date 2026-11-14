@@ -37,6 +37,7 @@ import {
   Layers,
   LayoutDashboard,
   LockKeyhole,
+  LogOut,
   Network,
   Plus,
   RefreshCw,
@@ -1192,10 +1193,12 @@ export default function OraclePage({
   tables = false,
   sqlEditor = false,
   view,
+  onLogout,
 }: {
   tables?: boolean;
   sqlEditor?: boolean;
   view?: string;
+  onLogout: () => void;
 }) {
   const activeView = view ?? (sqlEditor ? 'sql' : tables ? 'tables' : 'overview');
 
@@ -1303,6 +1306,20 @@ export default function OraclePage({
               Not connected
             </Typography>
           </Paper>
+          <Button
+            fullWidth
+            startIcon={<LogOut size={16} />}
+            onClick={onLogout}
+            sx={{
+              mt: 1,
+              justifyContent: 'flex-start',
+              color: '#62656c',
+              fontSize: 12,
+              textTransform: 'none',
+            }}
+          >
+            Sign out
+          </Button>
         </Box>
         {activeView === 'tables' ? (
           <TablesPage />
