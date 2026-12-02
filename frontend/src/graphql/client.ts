@@ -27,6 +27,11 @@ export async function graphqlRequest<T>(
   const result: GraphQLResponse<T> = await response.json();
 
   if (result.errors?.length) {
+    if (result.errors.some((error) =>
+      (error as { extensions?: { code?: string } }).extensions?.code === "UNAUTHENTICATED"
+    )) {
+      throw new Error("UNAUTHENTICATED");
+    }
     throw new Error(
       result.errors.map((error) => error.message).join(", "),
     );

@@ -32,7 +32,7 @@ function isAuthSession(value: unknown): value is AuthSession {
 }
 
 export function getAuthSession(): AuthSession | null {
-  const storedSession = sessionStorage.getItem(AUTH_SESSION_KEY);
+  const storedSession = localStorage.getItem(AUTH_SESSION_KEY);
   if (!storedSession) return null;
 
   try {
@@ -42,14 +42,14 @@ export function getAuthSession(): AuthSession | null {
     // Discard malformed session data and require a fresh login.
   }
 
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  localStorage.removeItem(AUTH_SESSION_KEY);
   return null;
 }
 
 export function saveAuthSession(session: AuthSession): void {
-  sessionStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
 }
 
 export function clearAuthSession(): void {
-  sessionStorage.removeItem(AUTH_SESSION_KEY);
+  localStorage.removeItem(AUTH_SESSION_KEY);
 }

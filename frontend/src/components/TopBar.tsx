@@ -12,6 +12,7 @@ import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
 import StorageIcon from "@mui/icons-material/Storage";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
+import { getAuthSession } from "@/graphql/authSession";
 
 interface TopBarProps {
   isSidebarOpen: boolean;
@@ -28,6 +29,7 @@ export default function TopBar({
   searchValue,
   onSearchChange,
 }: TopBarProps) {
+  const username = getAuthSession()?.user.username ?? "User";
   return (
     <Box
       sx={{
@@ -106,7 +108,7 @@ export default function TopBar({
             fontSize: 13,
           }}
         >
-          A
+          {username.slice(0, 1).toUpperCase()}
         </Avatar>
       </Box>
     </Box>
