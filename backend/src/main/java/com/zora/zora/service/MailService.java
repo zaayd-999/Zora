@@ -4,6 +4,8 @@ import com.zora.zora.config.EnvLoader;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSenderImpl;
 import org.springframework.stereotype.Service;
+import org.springframework.mail.javamail.MimeMessageHelper;
+import jakarta.mail.internet.MimeMessage;
 
 import java.util.Properties;
 
@@ -37,6 +39,29 @@ public class MailService {
                 This code expires in 10 minutes. If you did not request it, you can ignore this email.
                 """.formatted(code));
         sender.send(message);
+    }
+
+    public void sendRecoveryCode(String recipient, String code) {
+        try {
+            MimeMessage message = new JavaMailSenderImpl().createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+            helper.setFrom(requiredSetting(EnvLoader.getInstance(), "MAIL_FROM"));
+            helper.setTo(recipient);
+            helper.setSubject("Zora - Password Recovery");
+            String html = new String(
+                    getClass().getClassLoader().getResourceAsStream("templates/emails/password-recovery.html").readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8
+            ).replace("{{CODE}}", code);
+            helper.setText(html, true);
+            JavaMailSenderImpl sender = new JavaMailSenderImpl();
+            sender.setHost(requiredSetting(EnvLoader.getInstance(), "MAIL_HOST"));
+            sender.setPort(parsePort(requiredSetting(EnvLoader.getInstance(), "MAIL_PORT")));
+            sender.setUsername(requiredSetting(EnvLoader.getInstance(), "MAIL_USERNAME"));
+            sender.setPassword(requiredSetting(EnvLoader.getInstance(), "MAIL_PASSWORD"));
+            sender.send(message);
+        } catch (Exception exception) {
+            throw new IllegalStateException("Failed to send password recovery email", exception);
+        }
     }
 
     private static String requiredSetting(EnvLoader env, String name) {

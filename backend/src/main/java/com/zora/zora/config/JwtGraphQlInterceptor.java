@@ -37,7 +37,9 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
             "login",
             "register",
             "sendRegistrationCode",
-            "verifyRegistrationCode"
+            "verifyRegistrationCode",
+            "requestPasswordReset",
+            "resetPassword"
     );
 
     private static final Set<String> REFRESH_MUTATIONS = Set.of("refreshToken");

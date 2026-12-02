@@ -28,6 +28,7 @@ public class RegistrationVerificationCode {
     private OffsetDateTime usedAt;
 
     private int attempts;
+    private String purpose;
 
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
@@ -49,4 +50,6 @@ public class RegistrationVerificationCode {
 
     public int getAttempts() { return attempts; }
     public void setAttempts(int attempts) { this.attempts = attempts; }
+    public String getPurpose() { return purpose; }
+    public void setPurpose(String purpose) { this.purpose = purpose; }
 }

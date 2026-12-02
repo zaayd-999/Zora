@@ -6,6 +6,8 @@ import com.zora.zora.dto.RegistrationCodeInput;
 import com.zora.zora.dto.RegisterInput;
 import com.zora.zora.dto.VerifyRegistrationCodeInput;
 import com.zora.zora.dto.AuthUser;
+import com.zora.zora.dto.RequestPasswordResetInput;
+import com.zora.zora.dto.ResetPasswordInput;
 
 import com.zora.zora.service.AuthService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -61,5 +63,15 @@ public class AuthController {
                 ? authorization.substring("Bearer ".length()).trim()
                 : "";
         return authService.me(accessToken);
+    }
+
+    @MutationMapping
+    public boolean requestPasswordReset(@Argument @Valid RequestPasswordResetInput input) {
+        return authService.requestPasswordReset(input);
+    }
+
+    @MutationMapping
+    public AuthPayload resetPassword(@Argument @Valid ResetPasswordInput input) {
+        return authService.resetPassword(input);
     }
 }

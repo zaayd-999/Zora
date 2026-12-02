@@ -6,6 +6,8 @@ import com.zora.zora.dto.LoginInput;
 import com.zora.zora.dto.RegistrationCodeInput;
 import com.zora.zora.dto.RegisterInput;
 import com.zora.zora.dto.VerifyRegistrationCodeInput;
+import com.zora.zora.dto.RequestPasswordResetInput;
+import com.zora.zora.dto.ResetPasswordInput;
 import com.zora.zora.model.RegistrationVerificationCode;
 import com.zora.zora.model.User;
 import com.zora.zora.repository.RegistrationVerificationCodeRepository;
@@ -169,6 +171,48 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid credentials");
         }
 
+        return issueTokens(user);
+    }
+
+    @Transactional
+    public boolean requestPasswordReset(RequestPasswordResetInput input) {
+        String email = normalizeEmail(input.email());
+        OffsetDateTime now = OffsetDateTime.now();
+        if (userRepository.existsByEmail(email)) {
+            String code = String.format(Locale.ROOT, "%06d", SECURE_RANDOM.nextInt(1_000_000));
+            RegistrationVerificationCode verificationCode = new RegistrationVerificationCode();
+            verificationCode.setId(UUID.randomUUID());
+            verificationCode.setEmail(email);
+            verificationCode.setCodeHash(passwordEncoder.encode(code));
+            verificationCode.setIssuedAt(now);
+            verificationCode.setExpiresAt(now.plusMinutes(15));
+            verificationCode.setPurpose("password_recovery");
+            jdbcAggregateTemplate.insert(verificationCode);
+            mailService.sendRecoveryCode(email, code);
+        }
+        return true;
+    }
+
+    @Transactional
+    public AuthPayload resetPassword(ResetPasswordInput input) {
+        String identifier = input.usernameOrEmail().trim();
+        User user = userRepository.findByUsername(identifier)
+                .or(() -> userRepository.findByEmail(normalizeEmail(identifier)))
+                .orElseThrow(() -> new IllegalArgumentException("Invalid password reset request"));
+        OffsetDateTime now = OffsetDateTime.now();
+        RegistrationVerificationCode verificationCode = verificationCodeRepository
+                .findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+                        user.getEmail(), now)
+                .orElseThrow(() -> new IllegalArgumentException("Invalid or expired recovery code"));
+        if (!"password_recovery".equals(verificationCode.getPurpose())
+                || !passwordEncoder.matches(input.code(), verificationCode.getCodeHash())) {
+            throw new IllegalArgumentException("Invalid or expired recovery code");
+        }
+        verificationCode.setUsedAt(now);
+        verificationCodeRepository.save(verificationCode);
+        user.setPasswordHash(passwordEncoder.encode(input.password()));
+        user.setUpdatedAt(now);
+        user = userRepository.save(user);
         return issueTokens(user);
     }
 

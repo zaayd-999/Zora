@@ -5,6 +5,8 @@ extend type Mutation {
     login(input: LoginInput!): AuthPayload!
     refreshToken(refreshToken: String!): AuthPayload!
     logout(refreshToken: String!): Boolean!
+    requestPasswordReset(input: RequestPasswordResetInput!): Boolean!
+    resetPassword(input: ResetPasswordInput!): AuthPayload!
 }
 
 extend type Query {
@@ -42,5 +44,15 @@ input VerifyRegistrationCodeInput {
 
 input LoginInput {
     usernameOrEmail: String!
+    password: String!
+}
+
+input RequestPasswordResetInput {
+    email: String!
+}
+
+input ResetPasswordInput {
+    usernameOrEmail: String!
+    code: String!
     password: String!
 }
