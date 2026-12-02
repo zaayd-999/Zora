@@ -19,9 +19,6 @@ public class User {
     @Column("password_hash")
     private String passwordHash;
 
-    @Column("refresh_token_hash")
-    private String refreshTokenHash;
-
     @Column("created_at")
     private OffsetDateTime createdAt;
 
@@ -41,9 +38,6 @@ public class User {
 
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
-
-    public String getRefreshTokenHash() { return refreshTokenHash; }
-    public void setRefreshTokenHash(String refreshTokenHash) { this.refreshTokenHash = refreshTokenHash; }
 
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(OffsetDateTime createdAt) { this.createdAt = createdAt; }

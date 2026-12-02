@@ -15,8 +15,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -75,9 +73,6 @@ class AuthServiceLoginTests {
         assertEquals("refresh-token", payload.refreshToken());
         assertEquals(USERNAME, payload.user().username());
         assertEquals(EMAIL, payload.user().email());
-        assertNotNull(user.getRefreshTokenHash());
-        assertEquals(64, user.getRefreshTokenHash().length());
-        assertNotEquals("refresh-token", user.getRefreshTokenHash());
         verify(userRepository).findByUsername(USERNAME);
         verify(userRepository, never()).findByEmail(any(String.class));
         verify(userRepository).save(user);

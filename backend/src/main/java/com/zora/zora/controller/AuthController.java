@@ -5,11 +5,14 @@ import com.zora.zora.dto.LoginInput;
 import com.zora.zora.dto.RegistrationCodeInput;
 import com.zora.zora.dto.RegisterInput;
 import com.zora.zora.dto.VerifyRegistrationCodeInput;
+import com.zora.zora.dto.AuthUser;
 
 import com.zora.zora.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
+import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.stereotype.Controller;
 
 @Controller
@@ -39,5 +42,24 @@ public class AuthController {
     @MutationMapping
     public AuthPayload login(@Argument @Valid LoginInput input) {
         return authService.login(input);
+    }
+
+    @MutationMapping
+    public AuthPayload refreshToken(@Argument String refreshToken) {
+        return authService.refreshToken(refreshToken);
+    }
+
+    @MutationMapping
+    public boolean logout(@Argument String refreshToken) {
+        return authService.logout(refreshToken);
+    }
+
+    @QueryMapping
+    public AuthUser me(HttpServletRequest request) {
+        String authorization = request.getHeader("Authorization");
+        String accessToken = authorization != null && authorization.startsWith("Bearer ")
+                ? authorization.substring("Bearer ".length()).trim()
+                : "";
+        return authService.me(accessToken);
     }
 }

@@ -13,13 +13,11 @@ import com.zora.zora.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.security.MessageDigest;
-import java.nio.charset.StandardCharsets;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.util.Locale;
@@ -38,6 +36,7 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final MailService mailService;
+    private final SessionService sessionService;
 
     public AuthService(
             UserRepository userRepository,
@@ -47,12 +46,27 @@ public class AuthService {
             JwtService jwtService,
             MailService mailService
     ) {
+        this(userRepository, verificationCodeRepository, jdbcAggregateTemplate, passwordEncoder,
+                jwtService, mailService, null);
+    }
+
+    @Autowired
+    public AuthService(
+            UserRepository userRepository,
+            RegistrationVerificationCodeRepository verificationCodeRepository,
+            JdbcAggregateTemplate jdbcAggregateTemplate,
+            PasswordEncoder passwordEncoder,
+            JwtService jwtService,
+            MailService mailService,
+            SessionService sessionService
+    ) {
         this.userRepository = userRepository;
         this.verificationCodeRepository = verificationCodeRepository;
         this.jdbcAggregateTemplate = jdbcAggregateTemplate;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.mailService = mailService;
+        this.sessionService = sessionService;
     }
 
     @Transactional
@@ -143,6 +157,7 @@ public class AuthService {
         }
     }
 
+    @Transactional
     public AuthPayload login(LoginInput input) {
         String identifier = input.usernameOrEmail().trim();
 
@@ -157,6 +172,50 @@ public class AuthService {
         return issueTokens(user);
     }
 
+    @Transactional
+    public AuthPayload refreshToken(String refreshToken) {
+        try {
+            Claims claims = jwtService.parseToken(refreshToken);
+            if (!"refresh".equals(claims.get("type", String.class))) {
+                throw new IllegalArgumentException("A valid refresh token is required");
+            }
+            UUID userId = UUID.fromString(claims.getSubject());
+            if (sessionService == null) {
+                throw new IllegalStateException("Session service is not available");
+            }
+            User user = sessionService.findUserForRefreshToken(refreshToken)
+                    .filter(candidate -> candidate.getId().equals(userId))
+                    .orElseThrow(() -> new IllegalArgumentException("A valid refresh token is required"));
+            String accessToken = jwtService.generateAccessToken(user);
+            String newRefreshToken = jwtService.generateRefreshToken(user);
+            if (sessionService.rotateRefreshToken(refreshToken, newRefreshToken).isEmpty()) {
+                throw new IllegalArgumentException("A valid refresh token is required");
+            }
+            return authPayload(accessToken, newRefreshToken, user);
+        } catch (JwtException | IllegalArgumentException exception) {
+            throw new IllegalArgumentException("A valid refresh token is required", exception);
+        }
+    }
+
+    @Transactional
+    public boolean logout(String refreshToken) {
+        return sessionService != null && sessionService.revokeRefreshToken(refreshToken);
+    }
+
+    public AuthUser me(String accessToken) {
+        try {
+            Claims claims = jwtService.parseToken(accessToken);
+            if (!"access".equals(claims.get("type", String.class))) {
+                throw new IllegalArgumentException("A valid access token is required");
+            }
+            User user = userRepository.findById(UUID.fromString(claims.getSubject()))
+                    .orElseThrow(() -> new IllegalArgumentException("A valid access token is required"));
+            return toAuthUser(user);
+        } catch (JwtException | IllegalArgumentException exception) {
+            throw new IllegalArgumentException("A valid access token is required", exception);
+        }
+    }
+
     private String normalizeEmail(String email) {
         return email.trim().toLowerCase(Locale.ROOT);
     }
@@ -164,30 +223,26 @@ public class AuthService {
     private AuthPayload issueTokens(User user) {
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
-
-        user.setRefreshTokenHash(sha256(refreshToken));
         user.setUpdatedAt(OffsetDateTime.now());
-        User authenticatedUser = userRepository.save(user);
-
-        return new AuthPayload(
-                accessToken,
-                refreshToken,
-                new AuthUser(
-                        authenticatedUser.getId().toString(),
-                        authenticatedUser.getUsername(),
-                        authenticatedUser.getEmail(),
-                        authenticatedUser.getCreatedAt().toString()
-                )
-        );
+        if (sessionService != null) {
+            sessionService.createSession(user, refreshToken);
+        } else {
+            userRepository.save(user);
+        }
+        return authPayload(accessToken, refreshToken, user);
     }
 
-    private String sha256(String value) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(value.getBytes(StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
+    private AuthPayload authPayload(String accessToken, String refreshToken, User user) {
+        return new AuthPayload(accessToken, refreshToken, toAuthUser(user));
+    }
+
+    private AuthUser toAuthUser(User user) {
+        return new AuthUser(
+                user.getId().toString(),
+                user.getUsername(),
+                user.getEmail(),
+                user.getCreatedAt().toString()
+        );
     }
 
     private static class InvalidRegistrationCodeException extends IllegalArgumentException {

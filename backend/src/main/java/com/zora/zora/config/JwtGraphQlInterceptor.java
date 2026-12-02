@@ -40,6 +40,8 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
             "verifyRegistrationCode"
     );
 
+    private static final Set<String> REFRESH_MUTATIONS = Set.of("refreshToken");
+
     private final JwtService jwtService;
 
     public JwtGraphQlInterceptor(JwtService jwtService) {
@@ -50,7 +52,9 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
     public Mono<WebGraphQlResponse> intercept(WebGraphQlRequest request, Chain chain) {
         String authorization = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
         if (isValidAccessToken(authorization)
-                || isPublicAuthenticationOperation(request.getDocument(), request.getOperationName())) {
+                || isPublicAuthenticationOperation(request.getDocument(), request.getOperationName())
+                || (isRefreshOperation(request.getDocument(), request.getOperationName())
+                        && isValidRefreshToken(authorization))) {
             return chain.next(request);
         }
 
@@ -91,7 +95,34 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
         return containsOnlyPublicMutations(
                 selectedOperation.getSelectionSet(),
                 fragments,
-                new HashSet<>()
+                new HashSet<>(),
+                PUBLIC_MUTATIONS
+        );
+    }
+
+    static boolean isRefreshOperation(String documentText, String operationName) {
+        if (documentText == null || documentText.isBlank()) return false;
+        Document document;
+        try {
+            document = new Parser().parseDocument(documentText);
+        } catch (InvalidSyntaxException exception) {
+            return false;
+        }
+        List<OperationDefinition> operations =
+                document.getDefinitionsOfType(OperationDefinition.class);
+        OperationDefinition selectedOperation = selectOperation(operations, operationName);
+        if (selectedOperation == null
+                || selectedOperation.getOperation() != OperationDefinition.Operation.MUTATION) {
+            return false;
+        }
+        Map<String, FragmentDefinition> fragments = new HashMap<>();
+        document.getDefinitionsOfType(FragmentDefinition.class)
+                .forEach(fragment -> fragments.put(fragment.getName(), fragment));
+        return containsOnlyPublicMutations(
+                selectedOperation.getSelectionSet(),
+                fragments,
+                new HashSet<>(),
+                REFRESH_MUTATIONS
         );
     }
 
@@ -112,18 +143,20 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
     private static boolean containsOnlyPublicMutations(
             SelectionSet selectionSet,
             Map<String, FragmentDefinition> fragments,
-            Set<String> visitedFragments
+            Set<String> visitedFragments,
+            Set<String> allowedMutations
     ) {
         if (selectionSet == null) return false;
 
         for (Selection<?> selection : selectionSet.getSelections()) {
             if (selection instanceof Field field) {
-                if (!PUBLIC_MUTATIONS.contains(field.getName())) return false;
+                if (!allowedMutations.contains(field.getName())) return false;
             } else if (selection instanceof InlineFragment inlineFragment) {
                 if (!containsOnlyPublicMutations(
                         inlineFragment.getSelectionSet(),
                         fragments,
-                        visitedFragments
+                        visitedFragments,
+                        allowedMutations
                 )) {
                     return false;
                 }
@@ -134,7 +167,8 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
                         && !containsOnlyPublicMutations(
                                 fragment.getSelectionSet(),
                                 fragments,
-                                visitedFragments
+                                visitedFragments,
+                                allowedMutations
                         )) {
                     return false;
                 }
@@ -158,6 +192,19 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
             return "access".equals(claims.get("type", String.class))
                     && subject != null
                     && UUID.fromString(subject).toString().equals(subject);
+        } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private boolean isValidRefreshToken(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return false;
+        String token = authorization.substring("Bearer ".length()).trim();
+        if (token.isEmpty()) return false;
+        try {
+            Claims claims = jwtService.parseToken(token);
+            return "refresh".equals(claims.get("type", String.class))
+                    && claims.getSubject() != null;
         } catch (JwtException | IllegalArgumentException exception) {
             return false;
         }

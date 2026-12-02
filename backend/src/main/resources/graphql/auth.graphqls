@@ -3,6 +3,12 @@ extend type Mutation {
     verifyRegistrationCode(input: VerifyRegistrationCodeInput!): String!
     register(input: RegisterInput!): AuthPayload!
     login(input: LoginInput!): AuthPayload!
+    refreshToken(refreshToken: String!): AuthPayload!
+    logout(refreshToken: String!): Boolean!
+}
+
+extend type Query {
+    me: User!
 }
 
 type User {
