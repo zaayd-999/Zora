@@ -4,6 +4,7 @@ public record AuthUser(
         String id,
         String username,
         String email,
-        String createdAt
+        String createdAt,
+        String role
 ) {
 }

@@ -3,6 +3,7 @@ export type AuthUser = {
   username: string;
   email: string;
   createdAt: string;
+  role: "admin" | "viewer";
 };
 
 export type AuthSession = {
@@ -25,7 +26,8 @@ function isAuthSession(value: unknown): value is AuthSession {
     typeof session.user.id === "string" &&
     typeof session.user.username === "string" &&
     typeof session.user.email === "string" &&
-    typeof session.user.createdAt === "string"
+    typeof session.user.createdAt === "string" &&
+    (session.user.role === "admin" || session.user.role === "viewer")
   );
 }
 

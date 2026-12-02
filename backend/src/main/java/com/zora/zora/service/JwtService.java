@@ -75,6 +75,7 @@ public class JwtService {
                 .id(UUID.randomUUID().toString())
                 .subject(user.getId().toString())
                 .claim("username", user.getUsername())
+                .claim("role", user.getRole() == null ? "viewer" : user.getRole())
                 .claim("type", type)
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expirationMs))

@@ -18,6 +18,7 @@ type User {
     username: String!
     email: String!
     createdAt: String!
+    role: String!
 }
 
 type AuthPayload {

@@ -285,7 +285,8 @@ public class AuthService {
                 user.getId().toString(),
                 user.getUsername(),
                 user.getEmail(),
-                user.getCreatedAt().toString()
+                user.getCreatedAt().toString(),
+                user.getRole() == null ? "viewer" : user.getRole()
         );
     }
 

@@ -43,6 +43,10 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
     );
 
     private static final Set<String> REFRESH_MUTATIONS = Set.of("refreshToken");
+    private static final Set<String> DESTRUCTIVE_MUTATIONS = Set.of(
+            "removeServer", "createPdb", "dropPdb", "closePdb",
+            "openPdb", "startExport", "startImport", "cancelJob", "deleteJob"
+    );
 
     private final JwtService jwtService;
 
@@ -57,6 +61,18 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
                 || isPublicAuthenticationOperation(request.getDocument(), request.getOperationName())
                 || (isRefreshOperation(request.getDocument(), request.getOperationName())
                         && isValidRefreshToken(authorization))) {
+            if (isDestructiveOperation(request.getDocument(), request.getOperationName())
+                    && !isAdminAccessToken(authorization)) {
+                ExecutionResult result = ExecutionResult.newExecutionResult()
+                        .addError(GraphqlErrorBuilder.newError()
+                                .message("Administrator role is required")
+                                .extensions(Map.of("code", "FORBIDDEN"))
+                                .build())
+                        .build();
+                return Mono.just(new WebGraphQlResponse(
+                        new DefaultExecutionGraphQlResponse(request.toExecutionInput(), result)
+                ));
+            }
             return chain.next(request);
         }
 
@@ -208,6 +224,39 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
             return "refresh".equals(claims.get("type", String.class))
                     && claims.getSubject() != null;
         } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    private boolean isAdminAccessToken(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return false;
+        try {
+            Claims claims = jwtService.parseToken(authorization.substring("Bearer ".length()).trim());
+            return "access".equals(claims.get("type", String.class))
+                    && "admin".equals(claims.get("role", String.class));
+        } catch (JwtException | IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    static boolean isDestructiveOperation(String documentText, String operationName) {
+        if (documentText == null || documentText.isBlank()) return false;
+        try {
+            Document document = new Parser().parseDocument(documentText);
+            List<OperationDefinition> operations =
+                    document.getDefinitionsOfType(OperationDefinition.class);
+            OperationDefinition selectedOperation = selectOperation(operations, operationName);
+            if (selectedOperation == null) return false;
+            Map<String, FragmentDefinition> fragments = new HashMap<>();
+            document.getDefinitionsOfType(FragmentDefinition.class)
+                    .forEach(fragment -> fragments.put(fragment.getName(), fragment));
+            return containsOnlyPublicMutations(
+                    selectedOperation.getSelectionSet(),
+                    fragments,
+                    new HashSet<>(),
+                    DESTRUCTIVE_MUTATIONS
+            );
+        } catch (InvalidSyntaxException exception) {
             return false;
         }
     }
