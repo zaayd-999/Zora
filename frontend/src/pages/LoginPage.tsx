@@ -140,7 +140,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           </Box>
           <Box>
             <Typography sx={{ fontSize: 20, fontWeight: 700, color: "#252525" }}>
-              OraNexus
+              Zora
             </Typography>
             <Typography sx={{ fontSize: 11, letterSpacing: 1.1, color: "#687080" }}>
               DATABASE WORKSPACE
@@ -390,7 +390,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           )}
 
           <Typography sx={{ mt: 2.5, textAlign: "center", color: "#687080", fontSize: 13 }}>
-            {mode === "login" ? "New to OraNexus? " : "Already have an account? "}
+            {mode === "login" ? "New to Zora? " : "Already have an account? "}
             <Button
               size="small"
               onClick={() => switchMode(mode === "login" ? "signup" : "login")}

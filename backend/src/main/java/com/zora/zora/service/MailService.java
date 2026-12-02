@@ -30,9 +30,9 @@ public class MailService {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(requiredSetting(env, "MAIL_FROM"));
         message.setTo(recipient);
-        message.setSubject("OraNexus email verification");
+        message.setSubject("Zora email verification");
         message.setText("""
-                Your OraNexus verification code is: %s
+                Your Zora verification code is: %s
 
                 This code expires in 10 minutes. If you did not request it, you can ignore this email.
                 """.formatted(code));

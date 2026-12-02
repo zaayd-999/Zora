@@ -8,11 +8,11 @@
         <version>4.1.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
-    <groupId>com.oranexus</groupId>
-    <artifactId>OraNexus</artifactId>
+    <groupId>com.zora</groupId>
+    <artifactId>zora</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>OraNexus</name>
-    <description>OraNexus</description>
+    <name>Zora</name>
+    <description>Zora</description>
     <url/>
     <licenses>
         <license/>

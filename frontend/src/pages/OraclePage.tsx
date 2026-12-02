@@ -1281,7 +1281,7 @@ export default function OraclePage({
               <Database size={18} />
             </Box>
             <Box>
-              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>OraNexus</Typography>
+              <Typography sx={{ fontSize: 14, fontWeight: 700 }}>Zora</Typography>
               <Typography color="text.secondary" sx={{ fontSize: 10 }}>
                 ORACLE DATABASE MANAGEMENT
               </Typography>

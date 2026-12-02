@@ -55,7 +55,7 @@ export default function TopBar({
         <StorageIcon fontSize="small" />
 
         <Typography sx={{ fontWeight: 600 }}>
-          OraNexus
+          Zora
         </Typography>
       </Box>
 

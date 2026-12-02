@@ -11,7 +11,7 @@ export type AuthSession = {
   user: AuthUser;
 };
 
-const AUTH_SESSION_KEY = "oranexus.auth.session";
+const AUTH_SESSION_KEY = "zora.auth.session";
 
 function isAuthSession(value: unknown): value is AuthSession {
   if (typeof value !== "object" || value === null) return false;

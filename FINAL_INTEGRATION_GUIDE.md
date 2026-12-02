@@ -116,7 +116,7 @@ cd backend
 ./mvnw spring-boot:run
 ```
 
-Wait for: `Started OraNexusApplication in X.XXX seconds`
+Wait for: `Started ZoraApplication in X.XXX seconds`
 
 ---
 
