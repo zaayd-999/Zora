@@ -17,9 +17,17 @@ interface TopBarProps {
   isSidebarOpen: boolean;
   onToggleSidebar: () => void;
   onLogout: () => void;
+  searchValue: string;
+  onSearchChange: (value: string) => void;
 }
 
-export default function TopBar({ isSidebarOpen, onToggleSidebar, onLogout }: TopBarProps) {
+export default function TopBar({
+  isSidebarOpen,
+  onToggleSidebar,
+  onLogout,
+  searchValue,
+  onSearchChange,
+}: TopBarProps) {
   return (
     <Box
       sx={{
@@ -47,7 +55,7 @@ export default function TopBar({ isSidebarOpen, onToggleSidebar, onLogout }: Top
         <StorageIcon fontSize="small" />
 
         <Typography sx={{ fontWeight: 600 }}>
-          ZOra
+          OraNexus
         </Typography>
       </Box>
 
@@ -67,7 +75,10 @@ export default function TopBar({ isSidebarOpen, onToggleSidebar, onLogout }: Top
           <SearchIcon fontSize="small" />
 
           <InputBase
-            placeholder="Search For Your Server..."
+            aria-label="Search servers"
+            placeholder="Search servers..."
+            value={searchValue}
+            onChange={(event) => onSearchChange(event.target.value)}
             sx={{
               ml: 1,
               flex: 1,
@@ -76,11 +87,11 @@ export default function TopBar({ isSidebarOpen, onToggleSidebar, onLogout }: Top
           />
         </Box>
 
-        <IconButton size="small">
+        <IconButton size="small" aria-label="Open help" title="Help">
           <HelpOutlineIcon fontSize="small" />
         </IconButton>
 
-        <IconButton size="small">
+        <IconButton size="small" aria-label="View notifications" title="Notifications">
           <NotificationsNoneIcon fontSize="small" />
         </IconButton>
 

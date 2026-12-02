@@ -213,7 +213,14 @@ export function PdbTable({
                 <TableRow
                   key={pdb.name}
                   hover
+                  tabIndex={0}
                   onClick={() => onRowClick(pdb)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      onRowClick(pdb);
+                    }
+                  }}
                   sx={{
                     cursor: 'pointer',
                     opacity: isRunning ? 0.7 : 1,

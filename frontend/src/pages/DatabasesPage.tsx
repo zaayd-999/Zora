@@ -111,7 +111,7 @@ export default function DatabasesPage() {
 
   // Load SQL preview whenever a pending action is set
   useEffect(() => {
-    if (!pendingAction) { setActionSql(null); return; }
+    if (!pendingAction) return;
 
     const { pdb, action } = pendingAction;
     let gqlAction = '';
@@ -334,6 +334,7 @@ export default function DatabasesPage() {
                 runningJobs={runningJobs}
                 onAction={(pdb, action) => {
                   setPendingAction({ pdb, action });
+                  setActionSql(null);
                   setActionError(null);
                 }}
                 onRowClick={(pdb) => setDrawerPdb(pdb)}

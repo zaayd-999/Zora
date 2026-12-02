@@ -1,4 +1,4 @@
-package com.zora.zora.model
+package com.zora.zora.model;
 
 public record DataPumpJob(
         String jobId,
@@ -7,9 +7,8 @@ public record DataPumpJob(
         String state,
         String jobMode,
         String owner,
-        string startTime,
+        String startTime,
         String endTime,
         String errorMessage
 ) {
-    
 }

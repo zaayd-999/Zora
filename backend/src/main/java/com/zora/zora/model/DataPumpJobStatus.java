@@ -1,11 +1,12 @@
-package com.zora.zora.model
+package com.zora.zora.model;
+
+import java.util.List;
 
 public record DataPumpJobStatus(
     String jobName,
-    String status,
-    String progressPercentage,
-    String bytesProcessed,
-    String[] errors
-){
-
+    String state,
+    Double progressPercent,
+    Long bytesProcessed,
+    List<String> errors
+) {
 }

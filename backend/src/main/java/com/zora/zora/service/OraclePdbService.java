@@ -9,12 +9,12 @@ import com.zora.zora.model.PdbJob;
 import com.zora.zora.model.PdbOperationLogEntry;
 import com.zora.zora.model.PdbServiceInfo;
 import com.zora.zora.model.PdbSession;
-import com.zora.zora.model.Server;
 import com.zora.zora.model.SqlPreview;
+import com.zora.zora.util.OracleValidationUtil;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
@@ -25,27 +25,29 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+/**
+ * Service for managing Oracle Pluggable Databases (PDBs).
+ * Uses OracleConnectionManager for connection management.
+ */
 @Service
 public class OraclePdbService {
 
-    private static final Pattern IDENTIFIER = Pattern.compile("^[A-Za-z][A-Za-z0-9_$#]{0,29}$");
     private static final Pattern ORACLE_ERROR_CODE = Pattern.compile("ORA-\\d{5}");
     private static final int QUERY_TIMEOUT_SECONDS = 10;
 
-    private final List<RegisteredConnection> connections = new CopyOnWriteArrayList<>();
+    private final OracleConnectionManager connectionManager;
     private final ConcurrentHashMap<String, PdbJob> jobs = new ConcurrentHashMap<>();
     private final CopyOnWriteArrayList<PdbOperationLogEntry> operationLog = new CopyOnWriteArrayList<>();
 
-    public void registerConnection(Server server, String username, String password) {
-        connections.removeIf(connection -> connection.server().id().equals(server.id()));
-        connections.add(new RegisteredConnection(server, username, password));
+    @Autowired
+    public OraclePdbService(OracleConnectionManager connectionManager) {
+        this.connectionManager = connectionManager;
     }
 
     public CdbInfo getCdbInfo() throws SQLException {
@@ -65,7 +67,7 @@ public class OraclePdbService {
                 FROM v$database d
                 CROSS JOIN v$instance i
                 """;
-        try (Connection connection = openConnection(requireConnection());
+        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             try (ResultSet result = statement.executeQuery(sql)) {
@@ -113,7 +115,7 @@ public class OraclePdbService {
                 ORDER BY p.con_id
                 """;
         List<Pdb> pdbs = new ArrayList<>();
-        try (Connection connection = openConnection(requireConnection());
+        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             try (ResultSet result = statement.executeQuery(sql)) {
@@ -142,7 +144,7 @@ public class OraclePdbService {
     }
 
     public Pdb getPdb(String name) throws SQLException {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         return getPdbs().stream()
                 .filter(pdb -> pdb.name().equalsIgnoreCase(safeName))
                 .findFirst()
@@ -150,7 +152,7 @@ public class OraclePdbService {
     }
 
     public List<PdbDatafile> getPdbDatafiles(String name) throws SQLException {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT files.file_name,
                        files.tablespace_name,
@@ -168,7 +170,7 @@ public class OraclePdbService {
                 ORDER BY files.tablespace_name, files.file_name
                 """;
         List<PdbDatafile> files = new ArrayList<>();
-        try (Connection connection = openConnection(requireConnection());
+        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -188,7 +190,7 @@ public class OraclePdbService {
     }
 
     public List<PdbServiceInfo> getPdbServices(String name) throws SQLException {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT name, network_name
                 FROM v$active_services
@@ -196,7 +198,7 @@ public class OraclePdbService {
                 ORDER BY name
                 """;
         List<PdbServiceInfo> services = new ArrayList<>();
-        try (Connection connection = openConnection(requireConnection());
+        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -214,7 +216,7 @@ public class OraclePdbService {
     }
 
     public List<PdbSession> getPdbSessions(String name) throws SQLException {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT sid, serial#, username, status, program, logon_time
                 FROM v$session
@@ -223,7 +225,7 @@ public class OraclePdbService {
                 ORDER BY logon_time DESC
                 """;
         List<PdbSession> sessions = new ArrayList<>();
-        try (Connection connection = openConnection(requireConnection());
+        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -250,9 +252,9 @@ public class OraclePdbService {
         }
         String normalizedAction = action == null ? "" : action.toUpperCase(Locale.ROOT);
         if ("CREATE".equals(normalizedAction)) {
-            String name = validateIdentifier(input.pdbName(), "PDB name");
-            String adminUser = validateIdentifier(input.adminUser(), "Admin user");
-            validateMaxSize(input.maxSizeBytes());
+            String name = OracleValidationUtil.validateIdentifier(input.pdbName(), "PDB name");
+            String adminUser = OracleValidationUtil.validateIdentifier(input.adminUser(), "Admin user");
+            OracleValidationUtil.validateMaxSize(input.maxSizeBytes());
             String storage = input.maxSizeBytes() == null
                     ? ""
                     : " STORAGE (MAXSIZE " + formatMaxSize(input.maxSizeBytes()) + ")";
@@ -266,7 +268,7 @@ public class OraclePdbService {
             );
         }
 
-        String name = validateIdentifier(input.pdbName(), "PDB name");
+        String name = OracleValidationUtil.validateIdentifier(input.pdbName(), "PDB name");
         return new SqlPreview(switch (normalizedAction) {
             case "OPEN_RW" -> "ALTER PLUGGABLE DATABASE " + name + " OPEN READ WRITE";
             case "OPEN_RO" -> "ALTER PLUGGABLE DATABASE " + name + " OPEN READ ONLY";
@@ -279,7 +281,7 @@ public class OraclePdbService {
     }
 
     public PdbJob openPdb(String name, String mode) {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = switch (mode == null ? "" : mode.toUpperCase(Locale.ROOT)) {
             case "READ_WRITE" -> "ALTER PLUGGABLE DATABASE " + safeName + " OPEN READ WRITE";
             case "READ_ONLY" -> "ALTER PLUGGABLE DATABASE " + safeName + " OPEN READ ONLY";
@@ -289,14 +291,14 @@ public class OraclePdbService {
     }
 
     public PdbJob closePdb(String name, boolean immediate) {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = "ALTER PLUGGABLE DATABASE " + safeName
                 + (immediate ? " CLOSE IMMEDIATE" : " CLOSE");
         return runOperation("CLOSE", safeName, sql);
     }
 
     public PdbJob savePdbState(String name) {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         return runOperation(
                 "SAVE_STATE",
                 safeName,
@@ -308,10 +310,10 @@ public class OraclePdbService {
         if (input == null) {
             throw new IllegalArgumentException("PDB creation details are required.");
         }
-        String name = validateIdentifier(input.name(), "PDB name");
-        String adminUser = validateIdentifier(input.adminUser(), "Admin user");
-        String password = validatePassword(input.adminPassword());
-        validateMaxSize(input.maxSizeBytes());
+        String name = OracleValidationUtil.validateIdentifier(input.name(), "PDB name");
+        String adminUser = OracleValidationUtil.validateIdentifier(input.adminUser(), "Admin user");
+        String password = OracleValidationUtil.validatePassword(input.adminPassword());
+        OracleValidationUtil.validateMaxSize(input.maxSizeBytes());
         String storage = input.maxSizeBytes() == null
                 ? ""
                 : " STORAGE (MAXSIZE " + formatMaxSize(input.maxSizeBytes()) + ")";
@@ -325,7 +327,7 @@ public class OraclePdbService {
     }
 
     public PdbJob dropPdb(String name, boolean includingDatafiles) {
-        String safeName = validateIdentifier(name, "PDB name");
+        String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = "DROP PLUGGABLE DATABASE " + safeName
                 + (includingDatafiles ? " INCLUDING DATAFILES" : "");
         return runOperation("DROP", safeName, sql);
@@ -352,8 +354,8 @@ public class OraclePdbService {
     private PdbJob runOperation(String action, String target, String... statements) {
         String id = UUID.randomUUID().toString();
         try {
-            RegisteredConnection registered = requireConnection();
-            try (Connection connection = openConnection(registered);
+            OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection();
+            try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
                  Statement statement = connection.createStatement()) {
                 statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
                 for (String sql : statements) {
@@ -374,13 +376,14 @@ public class OraclePdbService {
             String errorCode = matcher.find() ? matcher.group() : null;
             PdbJob job = new PdbJob(id, "FAILED", message, errorCode, message);
             jobs.put(id, job);
-            appendOperation(connections.isEmpty() ? null : connections.getFirst(), action, target, "FAILED", errorCode);
+            appendOperation(connectionManager.hasConnection() ? connectionManager.requireConnection() : null, 
+                          action, target, "FAILED", errorCode);
             return job;
         }
     }
 
     private void appendOperation(
-            RegisteredConnection registered,
+            OracleConnectionManager.RegisteredConnection registered,
             String action,
             String target,
             String status,
@@ -403,63 +406,6 @@ public class OraclePdbService {
         }
     }
 
-    private Connection openConnection(RegisteredConnection registered) throws SQLException {
-        Server server = registered.server();
-        if (server.serviceName() == null || server.serviceName().isBlank()) {
-            throw new IllegalArgumentException("The selected Oracle server must have a service name.");
-        }
-        if (registered.username() == null || registered.username().isBlank()) {
-            throw new IllegalArgumentException("The selected Oracle server must have a database username.");
-        }
-        if (registered.password() == null || registered.password().isBlank()) {
-            throw new IllegalArgumentException(
-                    "Re-add the Oracle server with its administrator password before managing PDBs."
-            );
-        }
-        int port = server.port() == null ? 1521 : server.port();
-        if (port < 1 || port > 65535) {
-            throw new IllegalArgumentException("Oracle server port must be between 1 and 65535.");
-        }
-
-        Properties properties = new Properties();
-        properties.setProperty("user", registered.username());
-        properties.setProperty("password", registered.password());
-        properties.setProperty("oracle.net.CONNECT_TIMEOUT", "5000");
-        properties.setProperty("oracle.jdbc.ReadTimeout", "10000");
-        String url = "jdbc:oracle:thin:@//" + server.host() + ":" + port + "/" + server.serviceName();
-        return DriverManager.getConnection(url, properties);
-    }
-
-    private RegisteredConnection requireConnection() {
-        RegisteredConnection registered = connections.stream().findFirst().orElse(null);
-        if (registered == null) {
-            throw new IllegalArgumentException("Add an Oracle server before loading or managing databases and PDBs.");
-        }
-        return registered;
-    }
-
-    private String validateIdentifier(String value, String label) {
-        if (value == null || !IDENTIFIER.matcher(value).matches()) {
-            throw new IllegalArgumentException(
-                    label + " must start with a letter and contain only letters, numbers, underscores, dollar signs, or number signs (up to 30 characters)."
-            );
-        }
-        return value.toUpperCase(Locale.ROOT);
-    }
-
-    private String validatePassword(String value) {
-        if (value == null || value.length() < 4 || value.chars().anyMatch(Character::isISOControl)) {
-            throw new IllegalArgumentException("PDB admin password must be at least 4 characters and contain no control characters.");
-        }
-        return value;
-    }
-
-    private void validateMaxSize(Long maxSizeBytes) {
-        if (maxSizeBytes != null && maxSizeBytes <= 0) {
-            throw new IllegalArgumentException("PDB maximum storage size must be greater than zero.");
-        }
-    }
-
     private String formatMaxSize(long bytes) {
         long megabytes = Math.max(1, (bytes + 1024L * 1024 - 1) / (1024L * 1024));
         return megabytes + "M";
@@ -476,8 +422,5 @@ public class OraclePdbService {
             case "MIGRATE" -> "MIGRATE";
             default -> throw new SQLException("Unsupported Oracle PDB open mode: " + openMode);
         };
-    }
-
-    private record RegisteredConnection(Server server, String username, String password) {
     }
 }

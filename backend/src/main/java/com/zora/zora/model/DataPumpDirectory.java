@@ -1,9 +1,8 @@
-package com.zora.zora.model
+package com.zora.zora.model;
 
-
-public record DataPumpDirectory (
+public record DataPumpDirectory(
     String directoryName,
     String directoryPath,
     String owner
-
-){}
+) {
+}

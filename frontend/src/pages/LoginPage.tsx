@@ -118,9 +118,9 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         placeItems: "center",
         px: 2,
         py: 5,
-        bgcolor: "#f4f6fa",
+        bgcolor: "#f6f5f2",
         backgroundImage:
-          "radial-gradient(circle at 15% 15%, rgba(32, 89, 166, 0.1), transparent 34%), radial-gradient(circle at 88% 85%, rgba(42, 153, 167, 0.09), transparent 30%)",
+          "radial-gradient(circle at 15% 15%, rgba(201, 71, 53, 0.12), transparent 34%), radial-gradient(circle at 88% 85%, rgba(237, 118, 47, 0.10), transparent 30%)",
       }}
     >
       <Box sx={{ width: "100%", maxWidth: 430 }}>
@@ -133,16 +133,16 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               height: 42,
               borderRadius: 2,
               color: "#fff",
-              bgcolor: "#173d70",
+              bgcolor: "#c94735",
             }}
           >
             <Database size={22} aria-hidden="true" />
           </Box>
           <Box>
-            <Typography sx={{ fontSize: 20, fontWeight: 700, color: "#162b49" }}>
+            <Typography sx={{ fontSize: 20, fontWeight: 700, color: "#252525" }}>
               OraNexus
             </Typography>
-            <Typography sx={{ fontSize: 11, letterSpacing: 1.1, color: "#6d7a8d" }}>
+            <Typography sx={{ fontSize: 11, letterSpacing: 1.1, color: "#687080" }}>
               DATABASE WORKSPACE
             </Typography>
           </Box>
@@ -152,15 +152,15 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           variant="outlined"
           sx={{
             p: { xs: 3, sm: 4 },
-            borderColor: "#e1e7ef",
+            borderColor: "#e8e5df",
             borderRadius: 3,
             boxShadow: "0 18px 48px rgba(28, 48, 77, 0.08)",
           }}
         >
-          <Typography component="h1" sx={{ fontSize: 25, fontWeight: 700, color: "#182b45" }}>
+          <Typography component="h1" sx={{ fontSize: 25, fontWeight: 700, color: "#252525" }}>
             {mode === "login" ? "Welcome back" : "Create your account"}
           </Typography>
-          <Typography sx={{ mt: 0.75, mb: 3, color: "#6b7789", fontSize: 14 }}>
+          <Typography sx={{ mt: 0.75, mb: 3, color: "#687080", fontSize: 14 }}>
             {mode === "login"
               ? "Sign in to manage your database workspace."
               : signupStep === "email"
@@ -327,10 +327,10 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
               sx={{
                 minHeight: 48,
                 borderRadius: 1.5,
-                bgcolor: "#173d70",
+                bgcolor: "#c94735",
                 fontWeight: 600,
                 textTransform: "none",
-                "&:hover": { bgcolor: "#102e56" },
+                "&:hover": { bgcolor: "#a93d30" },
               }}
             >
               {isSubmitting
@@ -389,12 +389,12 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             </Box>
           )}
 
-          <Typography sx={{ mt: 2.5, textAlign: "center", color: "#6b7789", fontSize: 13 }}>
+          <Typography sx={{ mt: 2.5, textAlign: "center", color: "#687080", fontSize: 13 }}>
             {mode === "login" ? "New to OraNexus? " : "Already have an account? "}
             <Button
               size="small"
               onClick={() => switchMode(mode === "login" ? "signup" : "login")}
-              sx={{ p: 0, minWidth: "auto", textTransform: "none", fontWeight: 600 }}
+              sx={{ p: 0, minWidth: "auto", color: "#bd4937", textTransform: "none", fontWeight: 600 }}
             >
               {mode === "login" ? "Create account" : "Sign in"}
             </Button>
@@ -402,8 +402,8 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         </Paper>
 
         <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 0.75, mt: 2.5 }}>
-          <ShieldCheck size={15} color="#6d7a8d" aria-hidden="true" />
-          <Typography sx={{ fontSize: 12, color: "#6d7a8d" }}>
+          <ShieldCheck size={15} color="#687080" aria-hidden="true" />
+          <Typography sx={{ fontSize: 12, color: "#687080" }}>
             Secure sign-in protected by JWT authentication
           </Typography>
         </Box>

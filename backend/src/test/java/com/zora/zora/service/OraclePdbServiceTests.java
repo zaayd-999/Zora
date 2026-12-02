@@ -1,7 +1,10 @@
 package com.zora.zora.service;
 
 import com.zora.zora.dto.PdbActionInput;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mock;
+import org.mockito.MockitoAnnotations;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -9,7 +12,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class OraclePdbServiceTests {
 
-    private final OraclePdbService service = new OraclePdbService();
+    @Mock
+    private OracleConnectionManager connectionManager;
+
+    private OraclePdbService service;
+
+    @BeforeEach
+    void setUp() {
+        MockitoAnnotations.openMocks(this);
+        service = new OraclePdbService(connectionManager);
+    }
 
     @Test
     void previewsCreateSqlWithoutExposingThePassword() {

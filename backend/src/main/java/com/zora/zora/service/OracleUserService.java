@@ -44,6 +44,10 @@ public class OracleUserService {
         );
     }
 
+    public void removeConnection(String serverId) {
+        connections.remove(serverId);
+    }
+
     public UserCreationResult createUser(
             String serverId,
             String username,

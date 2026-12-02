@@ -12,6 +12,7 @@ import com.zora.zora.repository.RegistrationVerificationCodeRepository;
 import com.zora.zora.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
+import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,6 +34,7 @@ public class AuthService {
 
     private final UserRepository userRepository;
     private final RegistrationVerificationCodeRepository verificationCodeRepository;
+    private final JdbcAggregateTemplate jdbcAggregateTemplate;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final MailService mailService;
@@ -40,12 +42,14 @@ public class AuthService {
     public AuthService(
             UserRepository userRepository,
             RegistrationVerificationCodeRepository verificationCodeRepository,
+            JdbcAggregateTemplate jdbcAggregateTemplate,
             PasswordEncoder passwordEncoder,
             JwtService jwtService,
             MailService mailService
     ) {
         this.userRepository = userRepository;
         this.verificationCodeRepository = verificationCodeRepository;
+        this.jdbcAggregateTemplate = jdbcAggregateTemplate;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
         this.mailService = mailService;
@@ -68,7 +72,7 @@ public class AuthService {
         verificationCode.setCodeHash(passwordEncoder.encode(code));
         verificationCode.setIssuedAt(now);
         verificationCode.setExpiresAt(now.plusMinutes(10));
-        verificationCodeRepository.save(verificationCode);
+        jdbcAggregateTemplate.insert(verificationCode);
 
         if (!accountExists) mailService.sendRegistrationCode(email, code);
         return true;

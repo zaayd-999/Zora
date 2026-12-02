@@ -35,6 +35,10 @@ public class OracleDashboardService {
         connections.put(server.id(), new RegisteredConnection(server, username, password));
     }
 
+    public void removeConnection(String serverId) {
+        connections.remove(serverId);
+    }
+
     public List<SchemaTable> listTables(String serverId) throws SQLException {
         RegisteredConnection registered = requireConnection(serverId);
         String sql = """

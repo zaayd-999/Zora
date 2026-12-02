@@ -9,8 +9,8 @@ import com.zora.zora.model.ServerStatus;
 import com.zora.zora.model.TableCreationResult;
 import com.zora.zora.model.UserCreationResult;
 import com.zora.zora.service.ConnectivityService;
+import com.zora.zora.service.OracleConnectionManager;
 import com.zora.zora.service.OracleDashboardService;
-import com.zora.zora.service.OraclePdbService;
 import com.zora.zora.service.OracleUserService;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
@@ -33,18 +33,18 @@ public class ServerController {
     private final List<Server> servers = new CopyOnWriteArrayList<>();
     private final ConnectivityService connectivityService;
     private final OracleDashboardService dashboardService;
-    private final OraclePdbService pdbService;
+    private final OracleConnectionManager connectionManager;
     private final OracleUserService userService;
 
     public ServerController(
             ConnectivityService connectivityService,
             OracleDashboardService dashboardService,
-            OraclePdbService pdbService,
+            OracleConnectionManager connectionManager,
             OracleUserService userService
     ) {
         this.connectivityService = connectivityService;
         this.dashboardService = dashboardService;
-        this.pdbService = pdbService;
+        this.connectionManager = connectionManager;
         this.userService = userService;
     }
 
@@ -81,10 +81,27 @@ public class ServerController {
                 input.username()
         );
         servers.add(server);
+        
+        // Register connection with the centralized connection manager
+        // This makes the connection available to all Oracle services (PDB, DataPump, Dashboard, etc.)
+        connectionManager.registerConnection(server, input.username(), input.password());
+        
+        // Register with services that have their own connection management
         dashboardService.registerConnection(server, input.username(), input.password());
-        pdbService.registerConnection(server, input.username(), input.password());
         userService.registerConnection(server, input.username(), input.password());
+        
         return server;
+    }
+
+    @MutationMapping
+    public boolean removeServer(@Argument String id) {
+        boolean removed = servers.removeIf(server -> server.id().equals(id));
+        if (removed) {
+            connectionManager.removeConnection(id);
+            dashboardService.removeConnection(id);
+            userService.removeConnection(id);
+        }
+        return removed;
     }
 
     @MutationMapping

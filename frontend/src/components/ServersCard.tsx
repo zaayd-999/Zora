@@ -1,4 +1,4 @@
-import { Box, Button, Paper, Typography } from "@mui/material";
+import { Alert, Box, Button, Paper, Skeleton, Typography } from "@mui/material";
 import AddIcon from "@mui/icons-material/Add";
 import type { Server } from "@/graphql/servers";
 import ServerCard from "@/components/ServerCard";
@@ -8,6 +8,9 @@ type ServersCardProps = {
   loading: boolean;
   error: string | null;
   onAddServer: () => void;
+  onDeleteServer: (server: Server) => void;
+  onRetry: () => void;
+  searchValue?: string;
 };
 
 export default function ServersCard({
@@ -15,6 +18,9 @@ export default function ServersCard({
   loading,
   error,
   onAddServer,
+  onDeleteServer,
+  onRetry,
+  searchValue = "",
 }: ServersCardProps) {
   return (
     <Paper
@@ -33,6 +39,8 @@ export default function ServersCard({
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
+          flexWrap: "wrap",
+          gap: 1.5,
         }}
       >
         <Box>
@@ -73,30 +81,50 @@ export default function ServersCard({
           gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
         }}
       >
-        {loading && (
-          <Typography variant="body2" color="text.secondary">
-            Loading servers…
-          </Typography>
-        )}
+        {loading && [0, 1, 2].map((item) => (
+          <Paper key={item} variant="outlined" sx={{ p: 2, minHeight: 112 }}>
+            <Skeleton width="38%" height={24} />
+            <Skeleton width="70%" height={20} sx={{ mt: 1 }} />
+            <Skeleton width="48%" height={18} sx={{ mt: 0.5 }} />
+          </Paper>
+        ))}
 
         {error && (
-          <Typography variant="body2" color="error">
-            {error}
-          </Typography>
+          <Alert
+            severity="error"
+            action={
+              <Button color="inherit" size="small" onClick={onRetry}>
+                Retry
+              </Button>
+            }
+            sx={{ gridColumn: "1 / -1" }}
+          >
+            Unable to load servers. {error}
+          </Alert>
         )}
 
         {!loading && !error && servers.length === 0 && (
-          <Typography variant="body2" color="text.secondary">
-            No servers yet — add your first Oracle server.
-          </Typography>
+          <Box sx={{ gridColumn: "1 / -1", py: 4, textAlign: "center" }}>
+            <Typography sx={{ fontWeight: 600 }}>
+              {searchValue ? "No matching servers" : "No servers yet"}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {searchValue
+                ? `No server names or hosts match "${searchValue}".`
+                : "Add your first Oracle server to get started."}
+            </Typography>
+          </Box>
         )}
 
         {servers.map((server) => (
-          <ServerCard key={server.id} server={server} />
+          <ServerCard
+            key={server.id}
+            server={server}
+            onDelete={onDeleteServer}
+          />
         ))}
       </Box>
 
-      <Button href="#/oracle" sx={{ mt: 2, color: '#d96220', textTransform: 'none' }}>Open Oracle workspace</Button>
     </Paper>
   );
 }

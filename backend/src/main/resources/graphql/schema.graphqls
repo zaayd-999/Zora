@@ -90,6 +90,7 @@ enum ServerStatus {
 
 type Mutation {
     addServer(input: ServerInput!): Server!
+    removeServer(id: ID!): Boolean!
     createOracleTable(serverId: ID!, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
     createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!, privileges: [String!]!): UserCreationResult!
 }
@@ -224,4 +225,75 @@ input CreatePdbInput {
     adminPassword: String!
     maxSizeBytes: Float
     openAfterCreate: Boolean!
+}
+
+# ==================== DataPump Types ====================
+
+type DataPumpDirectory {
+    directoryName: String!
+    directoryPath: String!
+    owner: String!
+}
+
+type DataPumpJob {
+    jobId: String!
+    jobName: String!
+    operation: String!
+    state: String!
+    jobMode: String!
+    owner: String
+    startTime: String
+    endTime: String
+    errorMessage: String
+}
+
+type DataPumpJobStatus {
+    jobName: String!
+    state: String!
+    progressPercent: Float
+    bytesProcessed: Float
+    errors: [String!]!
+}
+
+input DataPumpExportInput {
+    jobName: String!
+    mode: String!
+    schemas: [String!]
+    tables: [String!]
+    dumpFileName: String!
+    logFileName: String!
+    directoryName: String!
+    parallelism: Int
+}
+
+input DataPumpImportInput {
+    jobName: String!
+    dumpFileName: String!
+    directoryName: String!
+    schemas: [String!]
+    remapSchema: [SchemaRemapInput!]
+    logFileName: String!
+    parallelism: Int
+}
+
+input SchemaRemapInput {
+    from: String!
+    to: String!
+}
+
+extend type Query {
+    dataPumpDirectories: [DataPumpDirectory!]!
+    dataPumpJobs: [DataPumpJob!]!
+    dataPumpJobStatus(jobName: String!): DataPumpJobStatus
+    exportPreview(input: DataPumpExportInput!): SqlPreview!
+    importPreview(input: DataPumpImportInput!): SqlPreview!
+    dataPumpJob(id: String!): DataPumpJob!
+}
+
+extend type Mutation {
+    createDataPumpDirectory(name: String!, path: String!): DataPumpDirectory!
+    startExport(input: DataPumpExportInput!): DataPumpJob!
+    startImport(input: DataPumpImportInput!): DataPumpJob!
+    stopDataPumpJob(jobName: String!): Boolean!
+    dropDataPumpDirectory(name: String!): Boolean!
 }

@@ -54,6 +54,7 @@ import {
 import { useEffect, useState, type FormEvent } from 'react';
 import AdministrationPage from '@/pages/AdministrationPage';
 import DatabasesPage from '@/pages/DatabasesPage';
+import DataPumpPage from '@/pages/DataPumpPage';
 import { getDashboard, type DashboardOverview } from '@/graphql/dashboard';
 import { listServers, type Server as OracleServer } from '@/graphql/servers';
 import { listTables, type SchemaTable } from '@/graphql/tables';
@@ -155,30 +156,31 @@ function DashboardPage() {
 
   useEffect(() => {
     if (!selectedServerId) {
-      setDashboard(null);
-      setDashboardError(null);
       return;
     }
 
     let current = true;
-    setDashboardLoading(true);
-    setDashboard(null);
-    setDashboardError(null);
-    getDashboard(selectedServerId, range)
-      .then((data) => {
-        if (current) setDashboard(data);
-      })
-      .catch((error: unknown) => {
-        if (current) {
-          setDashboard(null);
-          setDashboardError(error instanceof Error ? error.message : 'Could not load Oracle dashboard data.');
-        }
-      })
-      .finally(() => {
-        if (current) setDashboardLoading(false);
-      });
+    const timeout = window.setTimeout(() => {
+      setDashboardLoading(true);
+      setDashboard(null);
+      setDashboardError(null);
+      getDashboard(selectedServerId, range)
+        .then((data) => {
+          if (current) setDashboard(data);
+        })
+        .catch((error: unknown) => {
+          if (current) {
+            setDashboard(null);
+            setDashboardError(error instanceof Error ? error.message : 'Could not load Oracle dashboard data.');
+          }
+        })
+        .finally(() => {
+          if (current) setDashboardLoading(false);
+        });
+    }, 0);
     return () => {
       current = false;
+      window.clearTimeout(timeout);
     };
   }, [selectedServerId, range, refreshCounter]);
 
@@ -636,16 +638,21 @@ function TablesPage() {
   }, []);
 
   useEffect(() => {
-    if (!selectedServerId) { setTables([]); setTablesError(null); return; }
+    if (!selectedServerId) return;
     let current = true;
-    setLoadingTables(true);
-    setTables([]);
-    setTablesError(null);
-    listTables(selectedServerId)
-      .then((rows) => { if (current) setTables(rows); })
-      .catch((err: unknown) => { if (current) setTablesError(err instanceof Error ? err.message : 'Could not load tables.'); })
-      .finally(() => { if (current) setLoadingTables(false); });
-    return () => { current = false; };
+    const timeout = window.setTimeout(() => {
+      setLoadingTables(true);
+      setTables([]);
+      setTablesError(null);
+      listTables(selectedServerId)
+        .then((rows) => { if (current) setTables(rows); })
+        .catch((err: unknown) => { if (current) setTablesError(err instanceof Error ? err.message : 'Could not load tables.'); })
+        .finally(() => { if (current) setLoadingTables(false); });
+    }, 0);
+    return () => {
+      current = false;
+      window.clearTimeout(timeout);
+    };
   }, [selectedServerId, refreshCounter]);
 
   const selectedServer = servers.find((s) => s.id === selectedServerId);
@@ -1180,6 +1187,7 @@ const navigationGroups: {
       { label: 'Performance', href: '#/oracle/performance', icon: Gauge, activeView: 'performance' },
       { label: 'Security & Auditing', href: '#/oracle/security', icon: ShieldCheck, activeView: 'security' },
       { label: 'Backup & Recovery', href: '#/oracle/backup', icon: Archive, activeView: 'backup' },
+      { label: 'Data Pump', href: '#/oracle/datapump', icon: Archive, activeView: 'datapump' },
       { label: 'Sessions & Locks', href: '#/oracle/sessions', icon: LockKeyhole, activeView: 'sessions' },
       { label: 'Connectivity', href: '#/oracle/connectivity', icon: Network, activeView: 'connectivity' },
       { label: 'SQL & PL/SQL Console', href: '#/oracle/sql', icon: Code2, activeView: 'sql' },
@@ -1213,11 +1221,43 @@ export default function OraclePage({
         }}
       >
         <Box
+          sx={{
+            display: { xs: 'flex', md: 'none' },
+            alignItems: 'center',
+            px: 2,
+            py: 1,
+            bgcolor: 'white',
+            borderBottom: '1px solid #e8e5df',
+          }}
+        >
+          <TextField
+            select
+            size="small"
+            fullWidth
+            label="Oracle section"
+            value={activeView}
+            onChange={(event) => {
+              const item = navigationGroups
+                .flatMap((group) => group.items)
+                .find((candidate) => candidate.activeView === event.target.value);
+              if (item) window.location.hash = item.href;
+            }}
+          >
+            {navigationGroups.flatMap((group) =>
+              group.items.map((item) => (
+                <MenuItem key={item.activeView} value={item.activeView}>
+                  {item.label}
+                </MenuItem>
+              )),
+            )}
+          </TextField>
+        </Box>
+        <Box
           component="aside"
           sx={{
-            width: { xs: '100%', md: 248 },
+            display: { xs: 'none', md: 'flex' },
+            width: 248,
             flexShrink: 0,
-            display: 'flex',
             flexDirection: 'column',
             p: 2,
             bgcolor: '#fff',
@@ -1333,6 +1373,8 @@ export default function OraclePage({
           <AdministrationPage />
         ) : activeView === 'databases' ? (
           <DatabasesPage />
+        ) : activeView === 'datapump' ? (
+          <DataPumpPage />
         ) : (
           <UnavailableSectionPage
             title={navigationGroups.flatMap((group) => group.items).find((item) => item.activeView === activeView)?.label ?? 'Dashboard'}

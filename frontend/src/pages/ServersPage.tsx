@@ -6,7 +6,7 @@ import ServersCard from "../components/ServersCard";
 import Sidebar from "../components/Sidebar";
 import TopBar from "../components/TopBar";
 import type { Server } from "@/graphql/servers";
-import { listServers } from "@/graphql/servers";
+import { listServers, removeServer } from "@/graphql/servers";
 
 export default function ServersPage({ onLogout }: { onLogout: () => void }) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -15,6 +15,26 @@ export default function ServersPage({ onLogout }: { onLogout: () => void }) {
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [searchValue, setSearchValue] = useState("");
+
+  async function handleDeleteServer(server: Server) {
+    if (!window.confirm(`Delete server "${server.name}"?`)) {
+      return;
+    }
+
+    try {
+      const deleted = await removeServer(server.id);
+      if (!deleted) {
+        throw new Error("The server could not be deleted.");
+      }
+      setServers((current) => current.filter((item) => item.id !== server.id));
+      setToastMessage(`Server "${server.name}" deleted.`);
+    } catch (err) {
+      setToastMessage(
+        err instanceof Error ? err.message : "Failed to delete server.",
+      );
+    }
+  }
 
   const refreshServers = useCallback(async () => {
     setIsLoading(true);
@@ -31,7 +51,10 @@ export default function ServersPage({ onLogout }: { onLogout: () => void }) {
   }, []);
 
   useEffect(() => {
-    void refreshServers();
+    const timeout = window.setTimeout(() => {
+      void refreshServers();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [refreshServers]);
 
   function toggleSidebar() {
@@ -52,6 +75,8 @@ export default function ServersPage({ onLogout }: { onLogout: () => void }) {
         isSidebarOpen={isSidebarOpen}
         onToggleSidebar={toggleSidebar}
         onLogout={onLogout}
+        searchValue={searchValue}
+        onSearchChange={setSearchValue}
       />
 
       <Box sx={{ display: "flex" }}>
@@ -67,10 +92,17 @@ export default function ServersPage({ onLogout }: { onLogout: () => void }) {
           }}
         >
           <ServersCard
-            servers={servers}
+            servers={servers.filter((server) =>
+              `${server.name} ${server.host} ${server.serviceName ?? ""}`
+                .toLowerCase()
+                .includes(searchValue.trim().toLowerCase()),
+            )}
             loading={isLoading}
             error={loadError}
             onAddServer={openAddServer}
+            onDeleteServer={(server) => void handleDeleteServer(server)}
+            onRetry={() => void refreshServers()}
+            searchValue={searchValue}
           />
         </Box>
       </Box>

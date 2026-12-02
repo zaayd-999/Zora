@@ -10,6 +10,7 @@ import com.zora.zora.repository.UserRepository;
 import io.jsonwebtoken.Claims;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.time.OffsetDateTime;
@@ -34,6 +35,7 @@ class AuthServiceRegistrationTests {
 
     private UserRepository userRepository;
     private RegistrationVerificationCodeRepository codeRepository;
+    private JdbcAggregateTemplate jdbcAggregateTemplate;
     private PasswordEncoder passwordEncoder;
     private JwtService jwtService;
     private MailService mailService;
@@ -43,12 +45,14 @@ class AuthServiceRegistrationTests {
     void setUp() {
         userRepository = mock(UserRepository.class);
         codeRepository = mock(RegistrationVerificationCodeRepository.class);
+        jdbcAggregateTemplate = mock(JdbcAggregateTemplate.class);
         passwordEncoder = mock(PasswordEncoder.class);
         jwtService = mock(JwtService.class);
         mailService = mock(MailService.class);
         authService = new AuthService(
                 userRepository,
                 codeRepository,
+                jdbcAggregateTemplate,
                 passwordEncoder,
                 jwtService,
                 mailService
@@ -61,13 +65,14 @@ class AuthServiceRegistrationTests {
         when(codeRepository.existsByEmailAndIssuedAtAfter(eq(EMAIL), any(OffsetDateTime.class)))
                 .thenReturn(false);
         when(passwordEncoder.encode(any(String.class))).thenReturn("bcrypt-code-hash");
-        when(codeRepository.save(any(RegistrationVerificationCode.class)))
+        when(jdbcAggregateTemplate.insert(any(RegistrationVerificationCode.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         assertTrue(authService.sendRegistrationCode(new RegistrationCodeInput(" New.User@Example.com ")));
 
         var savedCode = org.mockito.ArgumentCaptor.forClass(RegistrationVerificationCode.class);
-        verify(codeRepository).save(savedCode.capture());
+        verify(jdbcAggregateTemplate).insert(savedCode.capture());
+        verify(codeRepository, never()).save(any(RegistrationVerificationCode.class));
         assertEquals(EMAIL, savedCode.getValue().getEmail());
         assertEquals("bcrypt-code-hash", savedCode.getValue().getCodeHash());
         assertTrue(savedCode.getValue().getExpiresAt().isAfter(savedCode.getValue().getIssuedAt()));

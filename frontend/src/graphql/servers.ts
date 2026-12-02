@@ -47,6 +47,12 @@ const ADD_SERVER = /* GraphQL */ `
   }
 `;
 
+const REMOVE_SERVER = /* GraphQL */ `
+  mutation RemoveServer($id: ID!) {
+    removeServer(id: $id)
+  }
+`;
+
 export async function listServers(): Promise<Server[]> {
   const data = await graphqlRequest<{
     servers: Server[];
@@ -63,4 +69,12 @@ export async function addServer(
   }>(ADD_SERVER, { input });
 
   return data.addServer.status;
+}
+
+export async function removeServer(id: string): Promise<boolean> {
+  const data = await graphqlRequest<{ removeServer: boolean }>(REMOVE_SERVER, {
+    id,
+  });
+
+  return data.removeServer;
 }
