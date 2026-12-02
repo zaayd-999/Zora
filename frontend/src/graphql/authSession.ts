@@ -1,9 +1,11 @@
+export type AuthRole = "admin" | "viewer";
+
 export type AuthUser = {
   id: string;
   username: string;
   email: string;
   createdAt: string;
-  role: "admin" | "viewer";
+  role: AuthRole;
 };
 
 export type AuthSession = {

@@ -1,5 +1,13 @@
 import { graphqlRequest } from "@/graphql/client";
-import type { AuthSession } from "@/graphql/authSession";
+import type { AuthSession, AuthUser } from "@/graphql/authSession";
+
+const USER_FIELDS = /* GraphQL */ `
+  id
+  username
+  email
+  createdAt
+  role
+`;
 
 const LOGIN = /* GraphQL */ `
   mutation Login($input: LoginInput!) {
@@ -7,10 +15,7 @@ const LOGIN = /* GraphQL */ `
       accessToken
       refreshToken
       user {
-        id
-        username
-        email
-        createdAt
+        ${USER_FIELDS}
       }
     }
   }
@@ -34,11 +39,28 @@ const REGISTER = /* GraphQL */ `
       accessToken
       refreshToken
       user {
-        id
-        username
-        email
-        createdAt
+        ${USER_FIELDS}
       }
+    }
+  }
+`;
+
+const REFRESH_TOKEN = /* GraphQL */ `
+  mutation RefreshToken($refreshToken: String!) {
+    refreshToken(refreshToken: $refreshToken) {
+      accessToken
+      refreshToken
+      user {
+        ${USER_FIELDS}
+      }
+    }
+  }
+`;
+
+const ME = /* GraphQL */ `
+  query Me {
+    me {
+      ${USER_FIELDS}
     }
   }
 `;
@@ -83,4 +105,16 @@ export async function register(input: {
 }): Promise<AuthSession> {
   const data = await graphqlRequest<{ register: AuthSession }>(REGISTER, { input });
   return data.register;
+}
+
+export async function refreshAuthSession(refreshToken: string): Promise<AuthSession> {
+  const data = await graphqlRequest<{ refreshToken: AuthSession }>(REFRESH_TOKEN, {
+    refreshToken,
+  });
+  return data.refreshToken;
+}
+
+export async function getMe(): Promise<AuthUser> {
+  const data = await graphqlRequest<{ me: AuthUser }>(ME);
+  return data.me;
 }
