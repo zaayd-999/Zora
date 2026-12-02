@@ -2,8 +2,17 @@ ALTER TABLE users
     ADD COLUMN IF NOT EXISTS role VARCHAR(20);
 
 UPDATE users
-SET role = 'viewer'
-WHERE role IS NULL;
+SET role = CASE
+    WHEN username = 'zaayd_kaiche' THEN 'admin'
+    ELSE COALESCE(role, 'viewer')
+END;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (SELECT 1 FROM users WHERE username = 'zaayd_kaiche') THEN
+        RAISE EXCEPTION 'Expected existing user zaayd_kaiche was not found; refusing to assign roles.';
+    END IF;
+END $$;
 
 ALTER TABLE users
     ALTER COLUMN role SET DEFAULT 'viewer',
@@ -21,8 +30,6 @@ BEGIN
             ADD CONSTRAINT users_role_check CHECK (role IN ('admin', 'viewer'));
     END IF;
 END $$;
-
-ALTER TABLE users DROP COLUMN IF EXISTS refresh_token_hash;
 
 ALTER TABLE email_verification_codes
     ADD COLUMN IF NOT EXISTS purpose VARCHAR(32);

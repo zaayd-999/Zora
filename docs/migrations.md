@@ -1,14 +1,14 @@
 # Database migrations
 
-Migrations are delivered as Flyway SQL files under `backend/src/main/resources/db/migration`.
-The production profile has `spring.flyway.enabled=true`, `baseline-on-migrate=true`, and a baseline version of `0`.
-Normal tests and development runs do not execute migrations.
+The backend does not run Flyway automatically (`spring.flyway.enabled=false` in all profiles). Production keeps `baseline-on-migrate=true` and `baseline-version=1` documented for an explicitly enabled, reviewed migration workflow; do not enable automatic migration against Supabase.
 
-Apply them yourself only after reviewing the SQL and backing up the database.
+## Migration audit and order
 
-## Order
+- **V1 — baseline schema:** creates `users`, `email_verification_codes`, and their indexes only when absent. This is not a verified, complete snapshot of the live schema, so do not execute V1 against the existing database. Existing installations must be baselined at version 1, which makes Flyway skip V1.
+- **V2 — roles and recovery purpose:** assigns `admin` to `zaayd_kaiche`, `viewer` to other rows missing a role, adds the `role` check, and adds `registration` / `password_recovery` purposes to verification codes. It deliberately keeps `users.refresh_token_hash` for V3.
+- **V3 — sessions:** creates `user_sessions` if absent, checks an existing table has the columns the application expects, preserves existing session rows, imports non-null legacy refresh hashes, then removes `users.refresh_token_hash`. The imported legacy hashes receive a seven-day session expiration, matching the current session service. Existing revoked rows are not updated or deleted.
+- **V4 — server persistence:** creates Oracle and SSH server tables and owner indexes. Apply later, after the auth/session work is verified.
 
-1. `V1__baseline_existing_schema.sql` establishes the existing `users` and `email_verification_codes` shape.
-2. `V2__auth_roles_and_recovery.sql` adds `admin`/`viewer` roles, removes `users.refresh_token_hash`, and adds `registration`/`password_recovery` verification purposes.
-3. `V3__user_sessions.sql` adds multi-device refresh sessions in `user_sessions`.
-4. `V4__persist_servers.sql` adds Oracle and SSH server persistence tables.
+V2/V3 do not drop enum/type definitions and add no `NOT NULL` column without first populating existing rows and setting a default. V3 drops the legacy refresh-hash column only after copying it to `user_sessions`.
+
+For the operator procedure and rollback SQL, see [apply-migrations.md](./apply-migrations.md). Never run these migrations through the application against the live database.
