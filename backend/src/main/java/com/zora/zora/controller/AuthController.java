@@ -9,14 +9,16 @@ import com.zora.zora.dto.VerifyRegistrationCodeInput;
 import com.zora.zora.dto.AuthUser;
 import com.zora.zora.dto.RequestPasswordResetInput;
 import com.zora.zora.dto.ResetPasswordInput;
+import com.zora.zora.exception.UnauthenticatedException;
 import com.zora.zora.service.AuthService;
 import graphql.GraphQLContext;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.stereotype.Controller;
+
+import java.util.UUID;
 
 @Controller
 public class AuthController {
@@ -58,12 +60,16 @@ public class AuthController {
     }
 
     @QueryMapping
-    public AuthUser me(HttpServletRequest request) {
-        String authorization = request.getHeader("Authorization");
-        String accessToken = authorization != null && authorization.startsWith("Bearer ")
-                ? authorization.substring("Bearer ".length()).trim()
-                : "";
-        return authService.me(accessToken);
+    public AuthUser me(GraphQLContext context) {
+        String userId = context.get(JwtGraphQlInterceptor.AUTHENTICATED_USER_ID_CONTEXT_KEY);
+        if (userId == null || userId.isBlank()) {
+            throw new UnauthenticatedException();
+        }
+        try {
+            return authService.me(UUID.fromString(userId));
+        } catch (IllegalArgumentException exception) {
+            throw new UnauthenticatedException();
+        }
     }
 
     @MutationMapping

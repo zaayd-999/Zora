@@ -8,12 +8,20 @@ import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter
 import org.springframework.stereotype.Component;
 
 import java.sql.SQLException;
+import java.util.Map;
 
 @Component
 public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter {
 
     @Override
     protected GraphQLError resolveToSingleError(Throwable ex, DataFetchingEnvironment env) {
+
+        if (ex instanceof UnauthenticatedException) {
+            return GraphqlErrorBuilder.newError(env)
+                    .message(ex.getMessage())
+                    .extensions(Map.of("code", "UNAUTHENTICATED"))
+                    .build();
+        }
 
         if (ex instanceof IllegalArgumentException) {
             return GraphqlErrorBuilder.newError(env)

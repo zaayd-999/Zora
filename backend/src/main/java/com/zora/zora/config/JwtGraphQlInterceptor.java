@@ -35,6 +35,7 @@ import java.util.UUID;
 public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
 
     public static final String CLIENT_IP_CONTEXT_KEY = "clientIp";
+    public static final String AUTHENTICATED_USER_ID_CONTEXT_KEY = "authenticatedUserId";
 
     private static final Set<String> PUBLIC_MUTATIONS = Set.of(
             "login",
@@ -60,39 +61,48 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
     @Override
     public Mono<WebGraphQlResponse> intercept(WebGraphQlRequest request, Chain chain) {
         String authorization = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
-        if (isValidAccessToken(authorization)
-                || isPublicAuthenticationOperation(request.getDocument(), request.getOperationName())
-                || (isRefreshOperation(request.getDocument(), request.getOperationName())
-                        && isValidRefreshToken(authorization))) {
-            if (isDestructiveOperation(request.getDocument(), request.getOperationName())
-                    && !isAdminAccessToken(authorization)) {
-                ExecutionResult result = ExecutionResult.newExecutionResult()
-                        .addError(GraphqlErrorBuilder.newError()
-                                .message("Administrator role is required")
-                                .extensions(Map.of("code", "FORBIDDEN"))
-                                .build())
-                        .build();
-                return Mono.just(new WebGraphQlResponse(
-                        new DefaultExecutionGraphQlResponse(request.toExecutionInput(), result)
-                ));
-            }
+        Claims accessClaims = parseAccessClaims(authorization);
 
-            Map<String, Object> context = new HashMap<>();
-            String clientIp = ClientIpResolver.resolve(request.getRemoteAddress());
-            if (clientIp != null) {
-                context.put(CLIENT_IP_CONTEXT_KEY, clientIp);
-            }
-            request.configureExecutionInput(
-                    (executionInput, builder) -> builder.graphQLContext(context).build()
-            );
+        boolean publicOperation = isPublicAuthenticationOperation(
+                request.getDocument(), request.getOperationName());
+        boolean refreshOperation = isRefreshOperation(
+                request.getDocument(), request.getOperationName());
+        boolean validRefresh = refreshOperation && isValidRefreshToken(authorization);
 
-            return chain.next(request);
+        if (accessClaims == null && !publicOperation && !validRefresh) {
+            return error(request, "A valid access token is required", "UNAUTHENTICATED");
         }
 
+        if (isDestructiveOperation(request.getDocument(), request.getOperationName())
+                && (accessClaims == null
+                        || !"admin".equals(accessClaims.get("role", String.class)))) {
+            return error(request, "Administrator role is required", "FORBIDDEN");
+        }
+
+        Map<String, Object> context = new HashMap<>();
+        String clientIp = ClientIpResolver.resolve(request.getRemoteAddress());
+        if (clientIp != null) {
+            context.put(CLIENT_IP_CONTEXT_KEY, clientIp);
+        }
+        if (accessClaims != null) {
+            context.put(AUTHENTICATED_USER_ID_CONTEXT_KEY, accessClaims.getSubject());
+        }
+        request.configureExecutionInput(
+                (executionInput, builder) -> builder.graphQLContext(context).build()
+        );
+
+        return chain.next(request);
+    }
+
+    private Mono<WebGraphQlResponse> error(
+            WebGraphQlRequest request,
+            String message,
+            String code
+    ) {
         ExecutionResult result = ExecutionResult.newExecutionResult()
                 .addError(GraphqlErrorBuilder.newError()
-                        .message("A valid access token is required")
-                        .extensions(Map.of("code", "UNAUTHENTICATED"))
+                        .message(message)
+                        .extensions(Map.of("code", code))
                         .build())
                 .build();
         return Mono.just(new WebGraphQlResponse(
@@ -211,20 +221,23 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
         return !selectionSet.getSelections().isEmpty();
     }
 
-    private boolean isValidAccessToken(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) return false;
+    private Claims parseAccessClaims(String authorization) {
+        if (authorization == null || !authorization.startsWith("Bearer ")) return null;
 
         String token = authorization.substring("Bearer ".length()).trim();
-        if (token.isEmpty()) return false;
+        if (token.isEmpty()) return null;
 
         try {
             Claims claims = jwtService.parseToken(token);
             String subject = claims.getSubject();
-            return "access".equals(claims.get("type", String.class))
-                    && subject != null
-                    && UUID.fromString(subject).toString().equals(subject);
+            if (!"access".equals(claims.get("type", String.class))
+                    || subject == null
+                    || !UUID.fromString(subject).toString().equals(subject)) {
+                return null;
+            }
+            return claims;
         } catch (JwtException | IllegalArgumentException exception) {
-            return false;
+            return null;
         }
     }
 
@@ -236,17 +249,6 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
             Claims claims = jwtService.parseToken(token);
             return "refresh".equals(claims.get("type", String.class))
                     && claims.getSubject() != null;
-        } catch (JwtException | IllegalArgumentException exception) {
-            return false;
-        }
-    }
-
-    private boolean isAdminAccessToken(String authorization) {
-        if (authorization == null || !authorization.startsWith("Bearer ")) return false;
-        try {
-            Claims claims = jwtService.parseToken(authorization.substring("Bearer ".length()).trim());
-            return "access".equals(claims.get("type", String.class))
-                    && "admin".equals(claims.get("role", String.class));
         } catch (JwtException | IllegalArgumentException exception) {
             return false;
         }

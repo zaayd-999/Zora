@@ -8,6 +8,7 @@ import com.zora.zora.dto.RegisterInput;
 import com.zora.zora.dto.VerifyRegistrationCodeInput;
 import com.zora.zora.dto.RequestPasswordResetInput;
 import com.zora.zora.dto.ResetPasswordInput;
+import com.zora.zora.exception.UnauthenticatedException;
 import com.zora.zora.model.RegistrationVerificationCode;
 import com.zora.zora.model.User;
 import com.zora.zora.repository.RegistrationVerificationCodeRepository;
@@ -273,15 +274,19 @@ public class AuthService {
         return sessionService != null && sessionService.revokeRefreshToken(refreshToken);
     }
 
+    public AuthUser me(UUID userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(UnauthenticatedException::new);
+        return toAuthUser(user);
+    }
+
     public AuthUser me(String accessToken) {
         try {
             Claims claims = jwtService.parseToken(accessToken);
             if (!"access".equals(claims.get("type", String.class))) {
                 throw new IllegalArgumentException("A valid access token is required");
             }
-            User user = userRepository.findById(UUID.fromString(claims.getSubject()))
-                    .orElseThrow(() -> new IllegalArgumentException("A valid access token is required"));
-            return toAuthUser(user);
+            return me(UUID.fromString(claims.getSubject()));
         } catch (JwtException | IllegalArgumentException exception) {
             throw new IllegalArgumentException("A valid access token is required", exception);
         }
