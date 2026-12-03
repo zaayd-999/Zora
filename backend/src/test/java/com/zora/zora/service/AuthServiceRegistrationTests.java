@@ -62,7 +62,8 @@ class AuthServiceRegistrationTests {
     @Test
     void sendsAHashedCodeWithoutCreatingAnAccount() {
         when(userRepository.existsByEmail(EMAIL)).thenReturn(false);
-        when(codeRepository.existsByEmailAndIssuedAtAfter(eq(EMAIL), any(OffsetDateTime.class)))
+        when(codeRepository.existsByEmailAndPurposeAndIssuedAtAfter(
+                eq(EMAIL), eq(AuthService.PURPOSE_REGISTRATION), any(OffsetDateTime.class)))
                 .thenReturn(false);
         when(passwordEncoder.encode(any(String.class))).thenReturn("bcrypt-code-hash");
         when(jdbcAggregateTemplate.insert(any(RegistrationVerificationCode.class)))
@@ -75,6 +76,7 @@ class AuthServiceRegistrationTests {
         verify(codeRepository, never()).save(any(RegistrationVerificationCode.class));
         assertEquals(EMAIL, savedCode.getValue().getEmail());
         assertEquals("bcrypt-code-hash", savedCode.getValue().getCodeHash());
+        assertEquals(AuthService.PURPOSE_REGISTRATION, savedCode.getValue().getPurpose());
         assertTrue(savedCode.getValue().getExpiresAt().isAfter(savedCode.getValue().getIssuedAt()));
 
         var mailedCode = org.mockito.ArgumentCaptor.forClass(String.class);
@@ -86,7 +88,8 @@ class AuthServiceRegistrationTests {
     @Test
     void doesNotRevealWhetherAnEmailAlreadyHasAnAccount() {
         when(userRepository.existsByEmail(EMAIL)).thenReturn(true);
-        when(codeRepository.existsByEmailAndIssuedAtAfter(eq(EMAIL), any(OffsetDateTime.class)))
+        when(codeRepository.existsByEmailAndPurposeAndIssuedAtAfter(
+                eq(EMAIL), eq(AuthService.PURPOSE_REGISTRATION), any(OffsetDateTime.class)))
                 .thenReturn(false);
         when(passwordEncoder.encode(any(String.class))).thenReturn("dummy-code-hash");
         when(codeRepository.save(any(RegistrationVerificationCode.class)))
@@ -99,8 +102,9 @@ class AuthServiceRegistrationTests {
     @Test
     void rejectsWrongCodesAndPersistsAnAttemptCount() {
         RegistrationVerificationCode code = verificationCode();
-        when(codeRepository.findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+        when(codeRepository.findFirstByEmailAndPurposeAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
                 eq(EMAIL),
+                eq(AuthService.PURPOSE_REGISTRATION),
                 any(OffsetDateTime.class)
         )).thenReturn(Optional.of(code));
         when(passwordEncoder.matches("000000", "bcrypt-code-hash")).thenReturn(false);
@@ -120,8 +124,9 @@ class AuthServiceRegistrationTests {
     @Test
     void returnsAVerificationTokenOnlyAfterConsumingACorrectCode() {
         RegistrationVerificationCode code = verificationCode();
-        when(codeRepository.findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+        when(codeRepository.findFirstByEmailAndPurposeAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
                 eq(EMAIL),
+                eq(AuthService.PURPOSE_REGISTRATION),
                 any(OffsetDateTime.class)
         )).thenReturn(Optional.of(code));
         when(passwordEncoder.matches("123456", "bcrypt-code-hash")).thenReturn(true);
@@ -193,6 +198,7 @@ class AuthServiceRegistrationTests {
         code.setCodeHash("bcrypt-code-hash");
         code.setIssuedAt(OffsetDateTime.now().minusMinutes(1));
         code.setExpiresAt(OffsetDateTime.now().plusMinutes(9));
+        code.setPurpose(AuthService.PURPOSE_REGISTRATION);
         return code;
     }
 }

@@ -30,6 +30,9 @@ import java.util.UUID;
 @Service
 public class AuthService {
 
+    public static final String PURPOSE_REGISTRATION = "registration";
+    public static final String PURPOSE_PASSWORD_RECOVERY = "password_recovery";
+
     private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final int MAX_VERIFICATION_ATTEMPTS = 5;
 
@@ -78,7 +81,8 @@ public class AuthService {
         boolean accountExists = userRepository.existsByEmail(email);
 
         OffsetDateTime now = OffsetDateTime.now();
-        if (verificationCodeRepository.existsByEmailAndIssuedAtAfter(email, now.minusSeconds(60))) {
+        if (verificationCodeRepository.existsByEmailAndPurposeAndIssuedAtAfter(
+                email, PURPOSE_REGISTRATION, now.minusSeconds(60))) {
             throw new IllegalArgumentException("Please wait before requesting another verification code.");
         }
 
@@ -89,6 +93,7 @@ public class AuthService {
         verificationCode.setCodeHash(passwordEncoder.encode(code));
         verificationCode.setIssuedAt(now);
         verificationCode.setExpiresAt(now.plusMinutes(10));
+        verificationCode.setPurpose(PURPOSE_REGISTRATION);
         jdbcAggregateTemplate.insert(verificationCode);
 
         if (!accountExists) mailService.sendRegistrationCode(email, code);
@@ -100,7 +105,8 @@ public class AuthService {
         String email = normalizeEmail(input.email());
         OffsetDateTime now = OffsetDateTime.now();
         RegistrationVerificationCode verificationCode = verificationCodeRepository
-                .findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(email, now)
+                .findFirstByEmailAndPurposeAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+                        email, PURPOSE_REGISTRATION, now)
                 .orElseThrow(InvalidRegistrationCodeException::new);
 
         if (verificationCode.getAttempts() >= MAX_VERIFICATION_ATTEMPTS) {
@@ -146,6 +152,7 @@ public class AuthService {
         user.setUsername(username);
         user.setEmail(email);
         user.setPasswordHash(passwordEncoder.encode(input.password()));
+        user.setRole("viewer");
         user.setCreatedAt(now);
         user.setUpdatedAt(now);
         user = userRepository.save(user);
@@ -205,7 +212,7 @@ public class AuthService {
             verificationCode.setCodeHash(passwordEncoder.encode(code));
             verificationCode.setIssuedAt(now);
             verificationCode.setExpiresAt(now.plusMinutes(15));
-            verificationCode.setPurpose("password_recovery");
+            verificationCode.setPurpose(PURPOSE_PASSWORD_RECOVERY);
             jdbcAggregateTemplate.insert(verificationCode);
             mailService.sendRecoveryCode(email, code);
         }
@@ -229,11 +236,10 @@ public class AuthService {
                 .orElseThrow(() -> new IllegalArgumentException("Invalid password reset request"));
         OffsetDateTime now = OffsetDateTime.now();
         RegistrationVerificationCode verificationCode = verificationCodeRepository
-                .findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
-                        user.getEmail(), now)
+                .findFirstByEmailAndPurposeAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+                        user.getEmail(), PURPOSE_PASSWORD_RECOVERY, now)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired recovery code"));
-        if (!"password_recovery".equals(verificationCode.getPurpose())
-                || !passwordEncoder.matches(input.code(), verificationCode.getCodeHash())) {
+        if (!passwordEncoder.matches(input.code(), verificationCode.getCodeHash())) {
             throw new IllegalArgumentException("Invalid or expired recovery code");
         }
         verificationCode.setUsedAt(now);

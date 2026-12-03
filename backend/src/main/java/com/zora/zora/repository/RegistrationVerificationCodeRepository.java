@@ -10,10 +10,15 @@ import java.util.UUID;
 public interface RegistrationVerificationCodeRepository
         extends CrudRepository<RegistrationVerificationCode, UUID> {
 
-    boolean existsByEmailAndIssuedAtAfter(String email, OffsetDateTime issuedAfter);
-
-    Optional<RegistrationVerificationCode> findFirstByEmailAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+    boolean existsByEmailAndPurposeAndIssuedAtAfter(
             String email,
+            String purpose,
+            OffsetDateTime issuedAfter
+    );
+
+    Optional<RegistrationVerificationCode> findFirstByEmailAndPurposeAndUsedAtIsNullAndExpiresAtAfterOrderByIssuedAtDesc(
+            String email,
+            String purpose,
             OffsetDateTime now
     );
 }
