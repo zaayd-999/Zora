@@ -13,7 +13,6 @@ import java.security.NoSuchAlgorithmException;
 import java.time.OffsetDateTime;
 import java.util.HexFormat;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 public class SessionService {
@@ -28,13 +27,21 @@ public class SessionService {
 
     @Transactional
     public UserSession createSession(User user, String refreshToken) {
+        return createSession(user, refreshToken, null);
+    }
+
+    @Transactional
+    public UserSession createSession(User user, String refreshToken, String ipAddress) {
         OffsetDateTime now = OffsetDateTime.now();
         UserSession session = new UserSession();
-        session.setId(UUID.randomUUID());
+        // Leave the id null: Spring Data JDBC then issues an INSERT and lets the
+        // database/JDBC layer generate the UUID. Pre-setting it made save() an
+        // UPDATE of a row that did not exist yet.
         session.setUserId(user.getId());
         session.setRefreshTokenHash(sha256(refreshToken));
         session.setIssuedAt(now);
         session.setExpiresAt(now.plusDays(7));
+        session.setIpAddress(ipAddress);
         return sessionRepository.save(session);
     }
 

@@ -1,5 +1,6 @@
 package com.zora.zora.controller;
 
+import com.zora.zora.config.JwtGraphQlInterceptor;
 import com.zora.zora.dto.AuthPayload;
 import com.zora.zora.dto.LoginInput;
 import com.zora.zora.dto.RegistrationCodeInput;
@@ -8,8 +9,8 @@ import com.zora.zora.dto.VerifyRegistrationCodeInput;
 import com.zora.zora.dto.AuthUser;
 import com.zora.zora.dto.RequestPasswordResetInput;
 import com.zora.zora.dto.ResetPasswordInput;
-
 import com.zora.zora.service.AuthService;
+import graphql.GraphQLContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.graphql.data.method.annotation.Argument;
@@ -37,13 +38,13 @@ public class AuthController {
     }
 
     @MutationMapping
-    public AuthPayload register(@Argument @Valid RegisterInput input) {
-        return authService.register(input);
+    public AuthPayload register(@Argument @Valid RegisterInput input, GraphQLContext context) {
+        return authService.register(input, clientIp(context));
     }
 
     @MutationMapping
-    public AuthPayload login(@Argument @Valid LoginInput input) {
-        return authService.login(input);
+    public AuthPayload login(@Argument @Valid LoginInput input, GraphQLContext context) {
+        return authService.login(input, clientIp(context));
     }
 
     @MutationMapping
@@ -71,7 +72,11 @@ public class AuthController {
     }
 
     @MutationMapping
-    public AuthPayload resetPassword(@Argument @Valid ResetPasswordInput input) {
-        return authService.resetPassword(input);
+    public AuthPayload resetPassword(@Argument @Valid ResetPasswordInput input, GraphQLContext context) {
+        return authService.resetPassword(input, clientIp(context));
+    }
+
+    private static String clientIp(GraphQLContext context) {
+        return context.get(JwtGraphQlInterceptor.CLIENT_IP_CONTEXT_KEY);
     }
 }

@@ -118,6 +118,15 @@ public class AuthService {
 
     @Transactional
     public AuthPayload register(RegisterInput input) {
+        return registerInternal(input, null);
+    }
+
+    @Transactional
+    public AuthPayload register(RegisterInput input, String ipAddress) {
+        return registerInternal(input, ipAddress);
+    }
+
+    private AuthPayload registerInternal(RegisterInput input, String ipAddress) {
         String username = input.username().trim();
         String email = normalizeEmail(input.email());
 
@@ -140,7 +149,7 @@ public class AuthService {
         user.setUpdatedAt(now);
         user = userRepository.save(user);
 
-        return issueTokens(user);
+        return issueTokens(user, ipAddress);
     }
 
     private void validateRegistrationToken(String email, String token) {
@@ -161,6 +170,15 @@ public class AuthService {
 
     @Transactional
     public AuthPayload login(LoginInput input) {
+        return loginInternal(input, null);
+    }
+
+    @Transactional
+    public AuthPayload login(LoginInput input, String ipAddress) {
+        return loginInternal(input, ipAddress);
+    }
+
+    private AuthPayload loginInternal(LoginInput input, String ipAddress) {
         String identifier = input.usernameOrEmail().trim();
 
         User user = userRepository.findByUsername(identifier)
@@ -171,7 +189,7 @@ public class AuthService {
             throw new IllegalArgumentException("Invalid credentials");
         }
 
-        return issueTokens(user);
+        return issueTokens(user, ipAddress);
     }
 
     @Transactional
@@ -195,6 +213,15 @@ public class AuthService {
 
     @Transactional
     public AuthPayload resetPassword(ResetPasswordInput input) {
+        return resetPasswordInternal(input, null);
+    }
+
+    @Transactional
+    public AuthPayload resetPassword(ResetPasswordInput input, String ipAddress) {
+        return resetPasswordInternal(input, ipAddress);
+    }
+
+    private AuthPayload resetPasswordInternal(ResetPasswordInput input, String ipAddress) {
         String identifier = input.usernameOrEmail().trim();
         User user = userRepository.findByUsername(identifier)
                 .or(() -> userRepository.findByEmail(normalizeEmail(identifier)))
@@ -213,7 +240,7 @@ public class AuthService {
         user.setPasswordHash(passwordEncoder.encode(input.password()));
         user.setUpdatedAt(now);
         user = userRepository.save(user);
-        return issueTokens(user);
+        return issueTokens(user, ipAddress);
     }
 
     @Transactional
@@ -264,12 +291,12 @@ public class AuthService {
         return email.trim().toLowerCase(Locale.ROOT);
     }
 
-    private AuthPayload issueTokens(User user) {
+    private AuthPayload issueTokens(User user, String ipAddress) {
         String accessToken = jwtService.generateAccessToken(user);
         String refreshToken = jwtService.generateRefreshToken(user);
         user.setUpdatedAt(OffsetDateTime.now());
         if (sessionService != null) {
-            sessionService.createSession(user, refreshToken);
+            sessionService.createSession(user, refreshToken, ipAddress);
         } else {
             userRepository.save(user);
         }

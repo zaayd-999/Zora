@@ -1,6 +1,7 @@
 package com.zora.zora.config;
 
 import com.zora.zora.service.JwtService;
+import com.zora.zora.util.ClientIpResolver;
 import graphql.ExecutionResult;
 import graphql.GraphqlErrorBuilder;
 import graphql.language.Document;
@@ -32,6 +33,8 @@ import java.util.UUID;
 
 @Component
 public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
+
+    public static final String CLIENT_IP_CONTEXT_KEY = "clientIp";
 
     private static final Set<String> PUBLIC_MUTATIONS = Set.of(
             "login",
@@ -73,6 +76,16 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
                         new DefaultExecutionGraphQlResponse(request.toExecutionInput(), result)
                 ));
             }
+
+            Map<String, Object> context = new HashMap<>();
+            String clientIp = ClientIpResolver.resolve(request.getRemoteAddress());
+            if (clientIp != null) {
+                context.put(CLIENT_IP_CONTEXT_KEY, clientIp);
+            }
+            request.configureExecutionInput(
+                    (executionInput, builder) -> builder.graphQLContext(context).build()
+            );
+
             return chain.next(request);
         }
 
