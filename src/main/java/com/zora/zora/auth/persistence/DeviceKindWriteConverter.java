@@ -1,0 +1,21 @@
+package com.zora.zora.auth.persistence;
+
+import com.zora.zora.auth.model.DeviceKind;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.data.jdbc.core.mapping.JdbcValue;
+import org.springframework.data.convert.WritingConverter;
+
+import java.sql.JDBCType;
+
+
+
+@WritingConverter
+public class DeviceKindWriteConverter
+        implements Converter<DeviceKind, JdbcValue> {
+
+    @Override
+    public JdbcValue convert(DeviceKind source) {
+        return JdbcValue.of(
+            source.name().toLowerCase(), JDBCType.OTHER);
+    }
+}
