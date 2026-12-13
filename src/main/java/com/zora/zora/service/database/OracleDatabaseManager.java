@@ -10,7 +10,7 @@ import java.sql.SQLException;
 import java.util.List;
 
 public class OracleDatabaseManager
-        implements DatabaseConnector<QueryResult, QueryResults> {
+        implements DatabaseService<QueryResult, QueryResults> {
 
     private final String host;
     private final int port;

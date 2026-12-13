@@ -1,6 +1,6 @@
 package com.zora.zora.dto.input;
 
-import com.zora.zora.model.User;
+import com.zora.zora.model.authsystem.User;
 
 public record AuthPayload(
     String accessToken,

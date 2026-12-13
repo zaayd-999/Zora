@@ -1,14 +1,16 @@
-package com.zora.zora.model;
+package com.zora.zora.model.authsystem;
 
 import org.springframework.data.annotation.Id;
 import org.springframework.data.relational.core.mapping.Column;
 import org.springframework.data.relational.core.mapping.Table;
 
-import java.time.OffsetDateTime;
+import com.zora.zora.dto.input.authsystem.VerificationCodeType;
+
+import java.time.Instant;
 import java.util.UUID;
 
-@Table("password_recovery_codes")
-public class PasswordRecoveryCodes {
+@Table("user_verification_codes")
+public class UserVerificationCodes {
 
     @Id
     private UUID id;
@@ -20,18 +22,21 @@ public class PasswordRecoveryCodes {
     private String codeHash;
 
     @Column("expires_at")
-    private OffsetDateTime expiresAt;
+    private Instant expiresAt;
 
     @Column("used_at")
-    private OffsetDateTime usedAt;
+    private Instant usedAt;
 
     @Column("issued_at")
-    private OffsetDateTime issuedAt;
+    private Instant issuedAt;
 
     @Column("verified_at")
-    private OffsetDateTime verifiedAt;
+    private Instant verifiedAt;
 
-    public PasswordRecoveryCodes() {}
+    @Column("type")
+    private VerificationCodeType type;
+
+    public UserVerificationCodes() {}
 
     public UUID getId() {
         return id;
@@ -57,35 +62,43 @@ public class PasswordRecoveryCodes {
         this.codeHash = codeHash;
     }
 
-    public OffsetDateTime getExpiresAt() {
+    public Instant getExpiresAt() {
         return expiresAt;
     }
 
-    public void setExpiresAt(OffsetDateTime expiresAt) {
+    public void setExpiresAt(Instant expiresAt) {
         this.expiresAt = expiresAt;
     }
 
-    public OffsetDateTime getUsedAt() {
+    public Instant getUsedAt() {
         return usedAt;
     }
 
-    public void setUsedAt(OffsetDateTime usedAt) {
+    public void setUsedAt(Instant usedAt) {
         this.usedAt = usedAt;
     }
 
-    public OffsetDateTime getIssuedAt() {
+    public Instant getIssuedAt() {
         return issuedAt;
     }
 
-    public void setIssuedAt(OffsetDateTime issuedAt) {
+    public void setIssuedAt(Instant issuedAt) {
         this.issuedAt = issuedAt;
     }
 
-    public OffsetDateTime getVerifiedAt() {
+    public Instant getVerifiedAt() {
         return verifiedAt;
     }
 
-    public void setVerifiedAt(OffsetDateTime verifiedAt) {
+    public void setVerifiedAt(Instant verifiedAt) {
         this.verifiedAt = verifiedAt;
+    }
+
+    public VerificationCodeType getVerificationCodeType() {
+        return this.type;
+    }
+
+    public void setVerificationCodeType(VerificationCodeType type) {
+        this.type = type;
     }
 }

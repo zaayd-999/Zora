@@ -1,4 +1,4 @@
-package com.zora.zora.service;
+package com.zora.zora.common;
 
 import com.zora.zora.config.MailConfig;
 import org.springframework.mail.SimpleMailMessage;

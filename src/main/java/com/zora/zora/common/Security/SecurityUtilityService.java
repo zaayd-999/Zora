@@ -1,4 +1,4 @@
-package com.zora.zora.util;
+package com.zora.zora.common.Security;
 
 
 import java.security.SecureRandom;

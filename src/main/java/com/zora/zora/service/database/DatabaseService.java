@@ -2,7 +2,7 @@ package com.zora.zora.connector;
 
 import java.util.List;
 
-public interface DatabaseConnector<T,V> {
+public interface DatabaseService<T,V> {
     void connect();
 
     V query(String sql, Object... params);
