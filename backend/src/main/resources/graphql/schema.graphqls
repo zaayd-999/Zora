@@ -91,6 +91,7 @@ enum ServerStatus {
 type Mutation {
     addServer(input: ServerInput!): Server!
     removeServer(id: ID!): Boolean!
+    updateServer(id: ID!, input: ServerInput!): Server!
     createOracleTable(serverId: ID!, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
     createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!, privileges: [String!]!): UserCreationResult!
 }

@@ -65,6 +65,12 @@ const ME = /* GraphQL */ `
   }
 `;
 
+const LOGOUT = /* GraphQL */ `
+  mutation Logout($refreshToken: String!) {
+    logout(refreshToken: $refreshToken)
+  }
+`;
+
 export async function login(
   usernameOrEmail: string,
   password: string,
@@ -108,13 +114,23 @@ export async function register(input: {
 }
 
 export async function refreshAuthSession(refreshToken: string): Promise<AuthSession> {
-  const data = await graphqlRequest<{ refreshToken: AuthSession }>(REFRESH_TOKEN, {
+  const data = await graphqlRequest<{ refreshToken: AuthSession }>(
+    REFRESH_TOKEN,
+    { refreshToken },
     refreshToken,
-  });
+  );
   return data.refreshToken;
 }
 
 export async function getMe(): Promise<AuthUser> {
   const data = await graphqlRequest<{ me: AuthUser }>(ME);
   return data.me;
+}
+
+export async function logout(refreshToken: string): Promise<boolean> {
+  const data = await graphqlRequest<{ logout: boolean }>(
+    LOGOUT,
+    { refreshToken },
+  );
+  return data.logout;
 }

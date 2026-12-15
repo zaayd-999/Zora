@@ -1,5 +1,6 @@
 import ServersPage from './pages/ServersPage';
 import OraclePage from './pages/OraclePage';
+import ServerSettingsPage from './pages/ServerSettingsPage';
 import { useEffect, useState } from 'react';
 import LoginPage from './pages/LoginPage';
 import {
@@ -8,6 +9,7 @@ import {
      saveAuthSession,
      type AuthSession,
 } from './graphql/authSession';
+import { logout as revokeServerSession } from './graphql/auth';
 
 function App() {
      const [path, setPath] = useState(window.location.hash);
@@ -28,12 +30,19 @@ function App() {
           );
      }
      const logout = () => {
+          const refreshToken = session.refreshToken;
+          if (refreshToken) {
+               void revokeServerSession(refreshToken).catch(() => undefined);
+          }
           clearAuthSession();
           setSession(null);
      };
      if (path === '#/oracle' || path.startsWith('#/oracle/')) {
           const view = path === '#/oracle' ? 'overview' : path.slice('#/oracle/'.length);
           return <OraclePage view={view} onLogout={logout} />;
+     }
+     if (path === '#/settings') {
+          return <ServerSettingsPage onLogout={logout} />;
      }
      return <ServersPage onLogout={logout} />;
 }

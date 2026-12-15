@@ -2,6 +2,12 @@ import { Box, List, ListItemButton, ListItemIcon, ListItemText } from "@mui/mate
 import { Server, Settings } from "lucide-react";
 
 function Sidebar() {
+  const currentHash = window.location.hash || "#/";
+
+  const handleNavigate = (hash: string) => {
+    window.location.hash = hash;
+  };
+
   return (
     <Box
       component="aside"
@@ -18,14 +24,15 @@ function Sidebar() {
       <Box component="nav" aria-label="Main navigation">
         <List disablePadding sx={{ px: 1.5, display: "grid", gap: 0.5 }}>
           <ListItemButton
-            selected
-            aria-current="page"
+            selected={currentHash === "#/" || currentHash === ""}
+            onClick={() => handleNavigate("#/")}
             sx={{
               minHeight: 42,
               borderRadius: 1,
-              color: "#d96220",
+              color: currentHash === "#/" || currentHash === "" ? "#d96220" : "text.secondary",
               "&.Mui-selected": { bgcolor: "#fff1e8" },
               "&.Mui-selected:hover": { bgcolor: "#ffeadc" },
+              "&:hover": { bgcolor: "action.hover" },
             }}
           >
             <ListItemIcon sx={{ minWidth: 36, color: "inherit" }}>
@@ -33,14 +40,18 @@ function Sidebar() {
             </ListItemIcon>
             <ListItemText
               primary="Servers"
-              slotProps={{ primary: { sx: { fontSize: 14, fontWeight: 600 } } }}
+              slotProps={{ primary: { sx: { fontSize: 14, fontWeight: currentHash === "#/" || currentHash === "" ? 600 : 400 } } }}
             />
           </ListItemButton>
           <ListItemButton
+            selected={currentHash === "#/settings"}
+            onClick={() => handleNavigate("#/settings")}
             sx={{
               minHeight: 42,
               borderRadius: 1,
-              color: "text.secondary",
+              color: currentHash === "#/settings" ? "#d96220" : "text.secondary",
+              "&.Mui-selected": { bgcolor: "#fff1e8" },
+              "&.Mui-selected:hover": { bgcolor: "#ffeadc" },
               "&:hover": { bgcolor: "action.hover", color: "text.primary" },
             }}
           >
@@ -49,7 +60,7 @@ function Sidebar() {
             </ListItemIcon>
             <ListItemText
               primary="Server settings"
-              slotProps={{ primary: { sx: { fontSize: 14 } } }}
+              slotProps={{ primary: { sx: { fontSize: 14, fontWeight: currentHash === "#/settings" ? 600 : 400 } } }}
             />
           </ListItemButton>
         </List>

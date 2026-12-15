@@ -56,10 +56,17 @@ public class DatabaseRoleStartupCheck implements ApplicationRunner {
         try {
             existingColumns = jdbcTemplate.queryForList(
                     """
-                    SELECT table_name || '.' || column_name
-                    FROM information_schema.columns
-                    WHERE table_schema = current_schema()
-                      AND (table_name, column_name) IN (
+                    SELECT relation.relname || '.' || attribute.attname
+                    FROM pg_catalog.pg_attribute AS attribute
+                    JOIN pg_catalog.pg_class AS relation
+                      ON relation.oid = attribute.attrelid
+                    JOIN pg_catalog.pg_namespace AS namespace_info
+                      ON namespace_info.oid = relation.relnamespace
+                    WHERE namespace_info.nspname = current_schema()
+                      AND relation.relkind IN ('r', 'p')
+                      AND attribute.attnum > 0
+                      AND NOT attribute.attisdropped
+                      AND (relation.relname, attribute.attname) IN (
                         ('users', 'role'),
                         ('email_verification_codes', 'purpose'),
                         ('user_sessions', 'id'),

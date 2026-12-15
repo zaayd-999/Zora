@@ -13,6 +13,7 @@ import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.stereotype.Controller;
 
 import java.sql.SQLException;
+import graphql.GraphQLContext;
 import java.util.List;
 
 @Controller
@@ -27,18 +28,18 @@ public class DataPumpController {
     // ==================== Query Mappings ====================
 
     @QueryMapping
-    public List<DataPumpDirectory> dataPumpDirectories() throws SQLException {
-        return dataPumpService.listDirectories();
+    public List<DataPumpDirectory> dataPumpDirectories(GraphQLContext context) throws SQLException {
+        return dataPumpService.listDirectories(RegistrationOwner.from(context));
     }
 
     @QueryMapping
-    public List<DataPumpJob> dataPumpJobs() throws SQLException {
-        return dataPumpService.listJobs();
+    public List<DataPumpJob> dataPumpJobs(GraphQLContext context) throws SQLException {
+        return dataPumpService.listJobs(RegistrationOwner.from(context));
     }
 
     @QueryMapping
-    public DataPumpJobStatus dataPumpJobStatus(@Argument String jobName) throws SQLException {
-        return dataPumpService.getJobStatus(jobName);
+    public DataPumpJobStatus dataPumpJobStatus(@Argument String jobName, GraphQLContext context) throws SQLException {
+        return dataPumpService.getJobStatus(RegistrationOwner.from(context), jobName);
     }
 
     @QueryMapping
@@ -52,8 +53,8 @@ public class DataPumpController {
     }
 
     @QueryMapping
-    public DataPumpJob dataPumpJob(@Argument String id) {
-        return dataPumpService.getJob(id);
+    public DataPumpJob dataPumpJob(@Argument String id, GraphQLContext context) {
+        return dataPumpService.getJob(RegistrationOwner.from(context), id);
     }
 
     // ==================== Mutation Mappings ====================
@@ -61,30 +62,31 @@ public class DataPumpController {
     @MutationMapping
     public DataPumpDirectory createDataPumpDirectory(
             @Argument String name,
-            @Argument String path
+            @Argument String path,
+            GraphQLContext context
     ) throws SQLException {
-        return dataPumpService.createDirectory(name, path);
+        return dataPumpService.createDirectory(RegistrationOwner.from(context), name, path);
     }
 
     @MutationMapping
-    public DataPumpJob startExport(@Argument DataPumpExportInput input) {
-        return dataPumpService.startExport(input);
+    public DataPumpJob startExport(@Argument DataPumpExportInput input, GraphQLContext context) {
+        return dataPumpService.startExport(RegistrationOwner.from(context), input);
     }
 
     @MutationMapping
-    public DataPumpJob startImport(@Argument DataPumpImportInput input) {
-        return dataPumpService.startImport(input);
+    public DataPumpJob startImport(@Argument DataPumpImportInput input, GraphQLContext context) {
+        return dataPumpService.startImport(RegistrationOwner.from(context), input);
     }
 
     @MutationMapping
-    public Boolean stopDataPumpJob(@Argument String jobName) throws SQLException {
-        dataPumpService.stopJob(jobName);
+    public Boolean stopDataPumpJob(@Argument String jobName, GraphQLContext context) throws SQLException {
+        dataPumpService.stopJob(RegistrationOwner.from(context), jobName);
         return true;
     }
 
     @MutationMapping
-    public Boolean dropDataPumpDirectory(@Argument String name) throws SQLException {
-        dataPumpService.dropDirectory(name);
+    public Boolean dropDataPumpDirectory(@Argument String name, GraphQLContext context) throws SQLException {
+        dataPumpService.dropDirectory(RegistrationOwner.from(context), name);
         return true;
     }
 }

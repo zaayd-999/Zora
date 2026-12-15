@@ -9,10 +9,10 @@ import LogoutIcon from "@mui/icons-material/Logout";
 
 import SearchIcon from "@mui/icons-material/Search";
 import NotificationsNoneIcon from "@mui/icons-material/NotificationsNone";
-import StorageIcon from "@mui/icons-material/Storage";
 import HelpOutlineIcon from "@mui/icons-material/HelpOutlineOutlined";
 import MenuIcon from "@mui/icons-material/Menu";
 import { getAuthSession } from "@/graphql/authSession";
+import ZoraIcon from "./ZoraIcon";
 
 interface TopBarProps {
   isSidebarOpen: boolean;
@@ -54,7 +54,7 @@ export default function TopBar({
         >
           <MenuIcon fontSize="small" />
         </IconButton>
-        <StorageIcon fontSize="small" />
+        <ZoraIcon size={24} />
 
         <Typography sx={{ fontWeight: 600 }}>
           Zora

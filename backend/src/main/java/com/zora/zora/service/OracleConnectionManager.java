@@ -6,9 +6,9 @@ import org.springframework.stereotype.Service;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.List;
+import java.util.UUID;
 import java.util.Properties;
-import java.util.concurrent.CopyOnWriteArrayList;
+import com.zora.zora.repository.ServerRegistrationRepository;
 
 /**
  * Centralized Oracle connection management service.
@@ -17,30 +17,18 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Service
 public class OracleConnectionManager {
 
-    private final List<RegisteredConnection> connections = new CopyOnWriteArrayList<>();
+    private final ServerRegistrationRepository registrations;
 
-    /**
-     * Registers a server connection. If a connection for this server already exists, it is replaced.
-     *
-     * @param server   The Oracle server to connect to
-     * @param username Database username
-     * @param password Database password
-     */
-    public void registerConnection(Server server, String username, String password) {
-        connections.removeIf(connection -> connection.server().id().equals(server.id()));
-        connections.add(new RegisteredConnection(server, username, password));
+    public OracleConnectionManager(ServerRegistrationRepository registrations) {
+        this.registrations = registrations;
     }
 
-    /**
-     * Opens a JDBC connection to Oracle with the specified timeout.
-     *
-     * @param timeoutSeconds Query timeout in seconds
-     * @return Active JDBC connection
-     * @throws SQLException If connection fails
-     */
-    public Connection openConnection(int timeoutSeconds) throws SQLException {
-        RegisteredConnection registered = requireConnection();
-        return openConnection(registered, timeoutSeconds);
+    public RegisteredConnection requireConnection(UUID owner, String serverId) {
+        return registrations.resolve(owner, serverId == null ? null : UUID.fromString(serverId));
+    }
+
+    public Connection openConnection(UUID owner, int timeoutSeconds) throws SQLException {
+        return openConnection(requireConnection(owner, null), timeoutSeconds);
     }
 
     /**
@@ -69,55 +57,6 @@ public class OracleConnectionManager {
 
         String url = "jdbc:oracle:thin:@//" + server.host() + ":" + port + "/" + server.serviceName();
         return DriverManager.getConnection(url, properties);
-    }
-
-    /**
-     * Gets the first registered connection or throws an exception if none exists.
-     *
-     * @return The first registered connection
-     * @throws IllegalArgumentException If no connection is registered
-     */
-    public RegisteredConnection requireConnection() {
-        RegisteredConnection registered = connections.stream().findFirst().orElse(null);
-        if (registered == null) {
-            throw new IllegalArgumentException("Add an Oracle server before performing database operations.");
-        }
-        return registered;
-    }
-
-    /**
-     * Checks if at least one connection is registered.
-     *
-     * @return true if a connection exists, false otherwise
-     */
-    public boolean hasConnection() {
-        return !connections.isEmpty();
-    }
-
-    /**
-     * Gets all registered connections.
-     *
-     * @return List of registered connections
-     */
-    public List<RegisteredConnection> getConnections() {
-        return List.copyOf(connections);
-    }
-
-    /**
-     * Removes all registered connections.
-     */
-    public void clearConnections() {
-        connections.clear();
-    }
-
-    /**
-     * Removes connection for a specific server.
-     *
-     * @param serverId Server ID to remove
-     * @return true if connection was removed, false if not found
-     */
-    public boolean removeConnection(String serverId) {
-        return connections.removeIf(connection -> connection.server().id().equals(serverId));
     }
 
     /**

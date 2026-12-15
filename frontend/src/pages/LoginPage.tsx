@@ -9,13 +9,13 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Database, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import {
   login,
   register,
   sendRegistrationCode,
   verifyRegistrationCode,
 } from "@/graphql/auth";
+import { Eye, EyeOff } from "lucide-react";
 import type { AuthSession } from "@/graphql/authSession";
 
 type LoginPageProps = {
@@ -118,35 +118,13 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
         placeItems: "center",
         px: 2,
         py: 5,
-        bgcolor: "#f6f5f2",
+        bgcolor: "#ededed",
         backgroundImage:
           "radial-gradient(circle at 15% 15%, rgba(201, 71, 53, 0.12), transparent 34%), radial-gradient(circle at 88% 85%, rgba(237, 118, 47, 0.10), transparent 30%)",
       }}
     >
       <Box sx={{ width: "100%", maxWidth: 430 }}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1.25, mb: 3 }}>
-          <Box
-            sx={{
-              display: "grid",
-              placeItems: "center",
-              width: 42,
-              height: 42,
-              borderRadius: 2,
-              color: "#fff",
-              bgcolor: "#c94735",
-            }}
-          >
-            <Database size={22} aria-hidden="true" />
-          </Box>
-          <Box>
-            <Typography sx={{ fontSize: 20, fontWeight: 700, color: "#252525" }}>
-              Zora
-            </Typography>
-            <Typography sx={{ fontSize: 11, letterSpacing: 1.1, color: "#687080" }}>
-              DATABASE WORKSPACE
-            </Typography>
-          </Box>
-        </Box>
+        
 
         <Paper
           variant="outlined"
@@ -157,12 +135,12 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             boxShadow: "0 18px 48px rgba(28, 48, 77, 0.08)",
           }}
         >
-          <Typography component="h1" sx={{ fontSize: 25, fontWeight: 700, color: "#252525" }}>
-            {mode === "login" ? "Welcome back" : "Create your account"}
+          <Typography component="h1" sx={{ fontSize: 32, fontWeight: 800, color: "#252525" }}>
+            {mode === "login" ? "   Welcome back   " : "Create your account"}
           </Typography>
           <Typography sx={{ mt: 0.75, mb: 3, color: "#687080", fontSize: 14 }}>
             {mode === "login"
-              ? "Sign in to manage your database workspace."
+              ? ""
               : signupStep === "email"
                 ? "Start with your email. We’ll send you a verification code."
                 : signupStep === "verify"
@@ -193,7 +171,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   value={usernameOrEmail}
                   onChange={(event) => setUsernameOrEmail(event.target.value)}
                   disabled={isSubmitting}
-                  sx={{ mb: 2.25 }}
+                  sx={{ mb: 3, color: "#c05b09", fontFamily:"sans-serif" }}
                 />
                 <TextField
                   fullWidth
@@ -215,7 +193,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                             onClick={() => setShowPassword((visible) => !visible)}
                             edge="end"
                           >
-                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                            {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
                           </IconButton>
                         </InputAdornment>
                       ),
@@ -303,7 +281,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                   fullWidth
                   required
                   autoComplete="new-password"
-                  label="Confirm password"
+                  label="Confirm your password"
                   type={showPassword ? "text" : "password"}
                   value={confirmPassword}
                   onChange={(event) => setConfirmPassword(event.target.value)}
@@ -400,13 +378,6 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             </Button>
           </Typography>
         </Paper>
-
-        <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", gap: 0.75, mt: 2.5 }}>
-          <ShieldCheck size={15} color="#687080" aria-hidden="true" />
-          <Typography sx={{ fontSize: 12, color: "#687080" }}>
-            Secure sign-in protected by JWT authentication
-          </Typography>
-        </Box>
       </Box>
     </Box>
   );

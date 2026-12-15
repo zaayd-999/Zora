@@ -29,7 +29,13 @@ public class SecurityConfig {
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/graphql", "/graphiql", "/graphiql/**").permitAll()
+                        .requestMatchers(
+                                "/graphql",
+                                "/graphql/**",
+                                "/graphiql",
+                                "/graphiql/**",
+                                "/graphql-schema/**"
+                        ).permitAll()
                         .anyRequest().denyAll()
                 );
         return http.build();

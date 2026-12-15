@@ -20,7 +20,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
+import com.zora.zora.service.OracleConnectionManager.RegisteredConnection;
 import java.util.regex.Pattern;
 
 @Service
@@ -29,18 +30,14 @@ public class OracleDashboardService {
     private static final Pattern ORACLE_IDENTIFIER = Pattern.compile("^[A-Za-z][A-Za-z0-9_]{0,29}$");
     private static final Set<String> ALLOWED_COLUMN_TYPES =
             Set.of("NUMBER", "VARCHAR2(255)", "DATE", "TIMESTAMP", "CLOB");
-    private final ConcurrentHashMap<String, RegisteredConnection> connections = new ConcurrentHashMap<>();
+    private final OracleConnectionManager connectionManager;
 
-    public void registerConnection(Server server, String username, String password) {
-        connections.put(server.id(), new RegisteredConnection(server, username, password));
+    public OracleDashboardService(OracleConnectionManager connectionManager) {
+        this.connectionManager = connectionManager;
     }
 
-    public void removeConnection(String serverId) {
-        connections.remove(serverId);
-    }
-
-    public List<SchemaTable> listTables(String serverId) throws SQLException {
-        RegisteredConnection registered = requireConnection(serverId);
+    public List<SchemaTable> listTables(UUID owner, String serverId) throws SQLException {
+        RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
         String sql = """
                 SELECT table_name, num_rows, tablespace_name
                 FROM user_tables
@@ -65,7 +62,7 @@ public class OracleDashboardService {
     }
 
     public TableCreationResult createTable(
-            String serverId,
+            UUID owner, String serverId,
             String tableName,
             List<TableColumnInput> columns,
             String adminPassword
@@ -91,7 +88,7 @@ public class OracleDashboardService {
             definitions.add(safeColumnName + " " + column.dataType());
         }
 
-        RegisteredConnection registered = requireConnection(serverId);
+        RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
         String sql = "CREATE TABLE " + safeTableName + " (" + String.join(", ", definitions) + ")";
         try (Connection connection = openAdminConnection(registered, adminPassword);
              Statement statement = connection.createStatement()) {
@@ -102,8 +99,8 @@ public class OracleDashboardService {
     }
 
     
-    public DashboardOverview getDashboard(String serverId, String range) throws SQLException {
-        RegisteredConnection registered = requireConnection(serverId);
+    public DashboardOverview getDashboard(UUID owner, String serverId, String range) throws SQLException {
+        RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
 
         try (Connection connection = openConnection(registered)) {
             List<DashboardOverview.MetricError> errors = new ArrayList<>();
@@ -213,13 +210,6 @@ public class OracleDashboardService {
         return DriverManager.getConnection(url, properties);
     }
 
-    private RegisteredConnection requireConnection(String serverId) {
-        RegisteredConnection registered = connections.get(serverId);
-        if (registered == null) {
-            throw new IllegalArgumentException("Oracle server connection was not found. Add the server again to reconnect.");
-        }
-        return registered;
-    }
 
     private String validateIdentifier(String value, String label) {
         if (value == null || !ORACLE_IDENTIFIER.matcher(value).matches()) {
@@ -360,8 +350,6 @@ public class OracleDashboardService {
         T read(Statement statement) throws SQLException;
     }
 
-    private record RegisteredConnection(Server server, String username, String password) {
-    }
 
     private record DatabaseIdentity(
             String databaseStatus,

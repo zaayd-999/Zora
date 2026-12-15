@@ -14,7 +14,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.UUID;
+import com.zora.zora.service.OracleConnectionManager.RegisteredConnection;
 import java.util.regex.Pattern;
 
 @Service
@@ -30,26 +31,14 @@ public class OracleUserService {
             "CREATE TRIGGER"
     );
 
-    private final ConcurrentHashMap<String, RegisteredConnection> connections =
-            new ConcurrentHashMap<>();
+    private final OracleConnectionManager connectionManager;
 
-    public void registerConnection(
-            Server server,
-            String username,
-            String password
-    ) {
-        connections.put(
-                server.id(),
-                new RegisteredConnection(server, username, password)
-        );
-    }
-
-    public void removeConnection(String serverId) {
-        connections.remove(serverId);
+    public OracleUserService(OracleConnectionManager connectionManager) {
+        this.connectionManager = connectionManager;
     }
 
     public UserCreationResult createUser(
-            String serverId,
+            UUID owner, String serverId,
             String username,
             String password,
             String adminPassword,
@@ -75,13 +64,7 @@ public class OracleUserService {
             );
         }
 
-        RegisteredConnection registered = connections.get(serverId);
-
-        if (registered == null) {
-            throw new IllegalArgumentException(
-                    "Oracle server connection was not found. Add the server again to reconnect."
-            );
-        }
+        RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
 
         if (registered.username() == null ||
                 registered.username().isBlank()) {
@@ -194,9 +177,4 @@ public class OracleUserService {
         return List.copyOf(normalizedPrivileges);
     }
 
-    private record RegisteredConnection(
-            Server server,
-            String username,
-            String password
-    ) {}
 }

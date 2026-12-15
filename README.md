@@ -10,6 +10,14 @@ Zora is a Java/Spring Boot and React application for managing Oracle databases a
 4. Start the frontend from `frontend/`: `npm install && npm run dev`.
 5. Vite serves port `5173` and proxies `/graphql` to `http://localhost:8083`.
 
+## Oracle server registrations
+
+The backend stores each signed-in user's Oracle registrations in PostgreSQL. The Servers page requires the V6 server-registration schema. Follow the procedure in [docs/apply-migrations.md](docs/apply-migrations.md).
+
+Set `ZORA_SERVER_CREDENTIAL_KEY` to a Base64-encoded, cryptographically random 32-byte key in the backend environment or private `backend/.env`. Generate it once per deployment and retain it across restarts and replicas. Back it up separately from the database. Restoring saved Oracle passwords requires both the database and this key. Leaving the password blank when editing a registration preserves its saved password.
+
+To generate a key for a new deployment, run `python -c "import base64, secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"` and save the output privately.
+
 ## Architecture
 
 - React/Vite frontend

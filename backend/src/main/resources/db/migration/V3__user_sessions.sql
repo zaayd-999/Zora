@@ -9,6 +9,10 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     ip_address INET
 );
 
+ALTER TABLE user_sessions
+    ADD COLUMN IF NOT EXISTS device_label VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS ip_address INET;
+
 DO $$
 DECLARE
     missing_columns TEXT;

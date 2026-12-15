@@ -8,7 +8,14 @@ Create and verify a restorable Supabase/Postgres backup before changing schema. 
 
 ## 2. Apply V2, then V3
 
-Paste and run each block separately in the Supabase SQL editor. Do not apply V4 until the server persistence change is ready.
+Paste and run each block separately in the Supabase SQL editor.
+
+### Server registrations (V6)
+
+On the existing Zora Supabase project, the Oracle and SSH tables predate V4. Apply `V6__align_server_registrations.sql` directly after confirming these tables exist. V4 assumes different owner column names. For a fresh database or an installation already using V4, follow the numbered migrations through V6. Deploy the updated repository together with V6. On an existing V4 installation, pause server-registration requests during the column renames and backend rollout.
+
+Verify that `servers_oracle` has `user_id`, `oracle_username`, and `password_encrypted`. The backend role needs select, insert, update, and delete access. Use the production profile or explicitly set `SPRING_FLYWAY_ENABLED=false` for a manually managed database.
+
 
 ### V2 — roles and recovery purpose
 
@@ -78,7 +85,7 @@ COMMIT;
 
 ### V3 — migrate refresh sessions
 
-V3 preserves existing `user_sessions` rows, including revoked rows. It copies the legacy `users.refresh_token_hash` into a session before dropping that column. The legacy token hash is assigned a seven-day expiry, matching the current session service. If V3 reports an incompatible existing `user_sessions` structure, stop and inspect the table rather than altering or dropping its rows.
+V3 preserves existing `user_sessions` rows, including revoked rows. It adds the nullable `device_label` and `ip_address` columns if an existing table lacks them, and copies the legacy `users.refresh_token_hash` into a session before dropping that column. The legacy token hash is assigned a seven-day expiry, matching the current session service. If V3 reports other missing required columns, stop and inspect the table rather than altering or dropping its rows.
 
 ```sql
 BEGIN;
@@ -93,6 +100,10 @@ CREATE TABLE IF NOT EXISTS user_sessions (
     device_label VARCHAR(255),
     ip_address INET
 );
+
+ALTER TABLE user_sessions
+    ADD COLUMN IF NOT EXISTS device_label VARCHAR(255),
+    ADD COLUMN IF NOT EXISTS ip_address INET;
 
 DO $$
 DECLARE

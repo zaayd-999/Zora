@@ -6,8 +6,9 @@ The backend does not run Flyway automatically (`spring.flyway.enabled=false` in 
 
 - **V1 — baseline schema:** creates `users`, `email_verification_codes`, and their indexes only when absent. This is not a verified, complete snapshot of the live schema, so do not execute V1 against the existing database. Existing installations must be baselined at version 1, which makes Flyway skip V1.
 - **V2 — roles and recovery purpose:** assigns `admin` to `zaayd_kaiche`, `viewer` to other rows missing a role, adds the `role` check, and adds `registration` / `password_recovery` purposes to verification codes. It deliberately keeps `users.refresh_token_hash` for V3.
-- **V3 — sessions:** creates `user_sessions` if absent, checks an existing table has the columns the application expects, preserves existing session rows, imports non-null legacy refresh hashes, then removes `users.refresh_token_hash`. The imported legacy hashes receive a seven-day session expiration, matching the current session service. Existing revoked rows are not updated or deleted.
-- **V4 — server persistence:** creates Oracle and SSH server tables and owner indexes. Apply later, after the auth/session work is verified.
+- **V3 — sessions:** creates `user_sessions` if absent, adds the nullable `device_label` and `ip_address` fields if absent, checks an existing table has the remaining columns the application expects, preserves existing session rows, imports non-null legacy refresh hashes, then removes `users.refresh_token_hash`. The imported legacy hashes receive a seven-day session expiration, matching the current session service. Existing revoked rows are not updated or deleted.
+- **V4 — server persistence:** creates Oracle and SSH server tables and owner indexes. Used on installations without pre-existing server tables.
+- **V6 — server registration alignment:** uses the live Oracle owner and username columns, adds encrypted password storage where missing, and corrects the SSH algorithm constraint where applicable.
 
 V2/V3 do not drop enum/type definitions and add no `NOT NULL` column without first populating existing rows and setting a default. V3 drops the legacy refresh-hash column only after copying it to `user_sessions`.
 

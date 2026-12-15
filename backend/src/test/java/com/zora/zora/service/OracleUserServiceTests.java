@@ -3,19 +3,26 @@ package com.zora.zora.service;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.UUID;
+
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class OracleUserServiceTests {
 
-    private final OracleUserService service = new OracleUserService();
+    private final UUID owner = UUID.randomUUID();
+    private final OracleConnectionManager connections = mock(OracleConnectionManager.class);
+    private final OracleUserService service = new OracleUserService(connections);
 
     @Test
     void rejectsPrivilegesOutsideTheAllowlist() {
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> service.createUser(
+                        owner,
                         "missing-server",
                         "APP_USER",
                         "SecurePassword123!",
@@ -29,9 +36,12 @@ class OracleUserServiceTests {
 
     @Test
     void acceptsAllowedPrivilegesBeforeLookingUpTheConnection() {
+        when(connections.requireConnection(owner, "missing-server"))
+                .thenThrow(new IllegalArgumentException("Server not found"));
         IllegalArgumentException exception = assertThrows(
                 IllegalArgumentException.class,
                 () -> service.createUser(
+                        owner,
                         "missing-server",
                         "APP_USER",
                         "SecurePassword123!",
@@ -41,7 +51,7 @@ class OracleUserServiceTests {
         );
 
         assertEquals(
-                "Oracle server connection was not found. Add the server again to reconnect.",
+                "Server not found",
                 exception.getMessage()
         );
     }

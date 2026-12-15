@@ -35,16 +35,16 @@ public class DataPumpService {
 
     // ==================== Directory Management ====================
 
-    public DataPumpDirectory createDirectory(String name, String path) throws SQLException {
+    public DataPumpDirectory createDirectory(UUID owner, String name, String path) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "Directory name");
         OracleValidationUtil.validateNotBlank(path, "Directory path");
 
         String sqlCommand = "CREATE DIRECTORY " + safeName + " AS '" + 
                 OracleValidationUtil.escapeSingleQuotes(path) + "'";
 
-        OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection();
+        OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection(owner, null);
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(registered, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.execute(sqlCommand);
@@ -53,7 +53,7 @@ public class DataPumpService {
         return new DataPumpDirectory(safeName, path, registered.username());
     }
 
-    public List<DataPumpDirectory> listDirectories() throws SQLException {
+    public List<DataPumpDirectory> listDirectories(UUID owner) throws SQLException {
         String sql = """
                 SELECT DIRECTORY_NAME, DIRECTORY_PATH, OWNER
                 FROM DBA_DIRECTORIES
@@ -62,7 +62,7 @@ public class DataPumpService {
 
         List<DataPumpDirectory> directories = new ArrayList<>();
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(sql)) {
 
@@ -78,11 +78,11 @@ public class DataPumpService {
         return List.copyOf(directories);
     }
 
-    public void dropDirectory(String name) throws SQLException {
+    public void dropDirectory(UUID owner, String name) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "Directory name");
         String sql = "DROP DIRECTORY " + safeName;
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.execute(sql);
@@ -91,7 +91,7 @@ public class DataPumpService {
 
     // ==================== Export Operations ====================
 
-    public DataPumpJob startExport(DataPumpExportInput input) {
+    public DataPumpJob startExport(UUID owner, DataPumpExportInput input) {
         if (input == null) {
             throw new IllegalArgumentException("Export DataPump operation details cannot be null.");
         }
@@ -105,9 +105,9 @@ public class DataPumpService {
         String jobId = UUID.randomUUID().toString();
 
         try {
-            OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection();
+            OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection(owner, null);
 
-            try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS)) {
+            try (Connection connection = connectionManager.openConnection(registered, QUERY_TIMEOUT_SECONDS)) {
                 // Open DataPump job
                 int handle = openDataPumpJob(connection, "EXPORT", mode, jobName);
 
@@ -155,7 +155,7 @@ public class DataPumpService {
                         null
                 );
 
-                jobs.put(jobId, job);
+                jobs.put(owner + "/" + jobId, job);
                 return job;
             }
         } catch (SQLException | IllegalArgumentException exception) {
@@ -175,7 +175,7 @@ public class DataPumpService {
                     message
             );
 
-            jobs.put(jobId, job);
+            jobs.put(owner + "/" + jobId, job);
             return job;
         }
     }
@@ -240,7 +240,7 @@ public class DataPumpService {
 
     // ==================== Import Operations ====================
 
-    public DataPumpJob startImport(DataPumpImportInput input) {
+    public DataPumpJob startImport(UUID owner, DataPumpImportInput input) {
         if (input == null) {
             throw new IllegalArgumentException("Import DataPump operation details cannot be null.");
         }
@@ -253,9 +253,9 @@ public class DataPumpService {
         String jobId = UUID.randomUUID().toString();
 
         try {
-            OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection();
+            OracleConnectionManager.RegisteredConnection registered = connectionManager.requireConnection(owner, null);
 
-            try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS)) {
+            try (Connection connection = connectionManager.openConnection(registered, QUERY_TIMEOUT_SECONDS)) {
                 // Open DataPump job
                 int handle = openDataPumpJob(connection, "IMPORT", "SCHEMA", jobName);
 
@@ -305,7 +305,7 @@ public class DataPumpService {
                         null
                 );
 
-                jobs.put(jobId, job);
+                jobs.put(owner + "/" + jobId, job);
                 return job;
             }
         } catch (SQLException | IllegalArgumentException exception) {
@@ -325,7 +325,7 @@ public class DataPumpService {
                     message
             );
 
-            jobs.put(jobId, job);
+            jobs.put(owner + "/" + jobId, job);
             return job;
         }
     }
@@ -399,7 +399,7 @@ public class DataPumpService {
 
     // ==================== Job Management ====================
 
-    public List<DataPumpJob> listJobs() throws SQLException {
+    public List<DataPumpJob> listJobs(UUID owner) throws SQLException {
         String sql = """
                 SELECT OWNER_NAME, JOB_NAME, OPERATION, JOB_MODE, STATE, DEGREE
                 FROM DBA_DATAPUMP_JOBS
@@ -408,7 +408,7 @@ public class DataPumpService {
 
         List<DataPumpJob> jobList = new ArrayList<>();
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement();
              ResultSet result = statement.executeQuery(sql)) {
 
@@ -430,7 +430,7 @@ public class DataPumpService {
         return List.copyOf(jobList);
     }
 
-    public DataPumpJobStatus getJobStatus(String jobName) throws SQLException {
+    public DataPumpJobStatus getJobStatus(UUID owner, String jobName) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(jobName, "Job name");
 
         String sql = """
@@ -439,7 +439,7 @@ public class DataPumpService {
                 WHERE JOB_NAME = ?
                 """;
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
 
             statement.setString(1, safeName);
@@ -460,7 +460,7 @@ public class DataPumpService {
         }
     }
 
-    public void stopJob(String jobName) throws SQLException {
+    public void stopJob(UUID owner, String jobName) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(jobName, "Job name");
 
         String plsql = """
@@ -472,7 +472,7 @@ public class DataPumpService {
                 END;
                 """;
 
-        try (Connection connection = connectionManager.openConnection(QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
              CallableStatement statement = connection.prepareCall(plsql)) {
 
             statement.setString(1, safeName);
@@ -480,8 +480,8 @@ public class DataPumpService {
         }
     }
 
-    public DataPumpJob getJob(String id) {
-        DataPumpJob job = jobs.get(id);
+    public DataPumpJob getJob(UUID owner, String id) {
+        DataPumpJob job = jobs.get(owner + "/" + id);
         if (job == null) {
             throw new IllegalArgumentException("DataPump job not found: " + id);
         }

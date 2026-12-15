@@ -53,6 +53,16 @@ const REMOVE_SERVER = /* GraphQL */ `
   }
 `;
 
+const UPDATE_SERVER = /* GraphQL */ `
+  mutation UpdateServer($id: ID!, $input: ServerInput!) {
+    updateServer(id: $id, input: $input) {
+      id
+      name
+      status
+    }
+  }
+`;
+
 export async function listServers(): Promise<Server[]> {
   const data = await graphqlRequest<{
     servers: Server[];
@@ -77,4 +87,15 @@ export async function removeServer(id: string): Promise<boolean> {
   });
 
   return data.removeServer;
+}
+
+export async function updateServer(
+  id: string,
+  input: ServerInput,
+): Promise<"CONNECTED" | "NOT_CONNECTED"> {
+  const data = await graphqlRequest<{
+    updateServer: { id: string; name: string; status: Server["status"] };
+  }>(UPDATE_SERVER, { id, input });
+
+  return data.updateServer.status;
 }
