@@ -17,10 +17,12 @@ import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
 import org.springframework.stereotype.Controller;
+import org.springframework.context.annotation.Profile;
 
 import java.util.UUID;
 
 @Controller
+@Profile("legacy-auth")
 public class AuthController {
 
     private final AuthService authService;

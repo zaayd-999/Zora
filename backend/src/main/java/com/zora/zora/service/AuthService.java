@@ -19,6 +19,7 @@ import org.springframework.data.jdbc.core.JdbcAggregateTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
@@ -28,6 +29,7 @@ import java.util.HexFormat;
 import java.util.UUID;
 
 @Service
+@Profile("legacy-auth")
 public class AuthService {
 
     public static final String PURPOSE_REGISTRATION = "registration";

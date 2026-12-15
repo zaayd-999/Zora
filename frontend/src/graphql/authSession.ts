@@ -10,7 +10,6 @@ export type AuthUser = {
 
 export type AuthSession = {
   accessToken: string;
-  refreshToken: string;
   user: AuthUser;
 };
 
@@ -22,7 +21,6 @@ function isAuthSession(value: unknown): value is AuthSession {
   const session = value as Partial<AuthSession>;
   return (
     typeof session.accessToken === "string" &&
-    typeof session.refreshToken === "string" &&
     typeof session.user === "object" &&
     session.user !== null &&
     typeof session.user.id === "string" &&
@@ -39,7 +37,11 @@ export function getAuthSession(): AuthSession | null {
 
   try {
     const parsed: unknown = JSON.parse(storedSession);
-    if (isAuthSession(parsed)) return parsed;
+    if (isAuthSession(parsed)) {
+      const session = { accessToken: parsed.accessToken, user: parsed.user };
+      if ("refreshToken" in parsed) saveAuthSession(session);
+      return session;
+    }
   } catch {
     // Discard malformed session data and require a fresh login.
   }
@@ -49,7 +51,10 @@ export function getAuthSession(): AuthSession | null {
 }
 
 export function saveAuthSession(session: AuthSession): void {
-  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+  localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify({
+    accessToken: session.accessToken,
+    user: session.user,
+  }));
 }
 
 export function clearAuthSession(): void {

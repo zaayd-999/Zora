@@ -198,6 +198,7 @@ public final class PostgresTestDatabase {
         apply("V4__persist_servers.sql");
         applyIfPresent("V5__session_ip_and_signup_defaults.sql");
         apply("V6__align_server_registrations.sql");
+        apply("V7__friend_auth_devices_and_recovery.sql");
     }
 
     private void seedLegacyUser() {

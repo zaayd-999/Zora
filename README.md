@@ -12,7 +12,7 @@ Zora is a Java/Spring Boot and React application for managing Oracle databases a
 
 ## Oracle server registrations
 
-The backend stores each signed-in user's Oracle registrations in PostgreSQL. The Servers page requires the V6 server-registration schema. Follow the procedure in [docs/apply-migrations.md](docs/apply-migrations.md).
+The backend stores each signed-in user's Oracle registrations in PostgreSQL. The Servers page requires the V6 server-registration schema, and the merged authentication flow requires V7. Follow the procedure in [docs/apply-migrations.md](docs/apply-migrations.md).
 
 Set `ZORA_SERVER_CREDENTIAL_KEY` to a Base64-encoded, cryptographically random 32-byte key in the backend environment or private `backend/.env`. Generate it once per deployment and retain it across restarts and replicas. Back it up separately from the database. Restoring saved Oracle passwords requires both the database and this key. Leaving the password blank when editing a registration preserves its saved password.
 

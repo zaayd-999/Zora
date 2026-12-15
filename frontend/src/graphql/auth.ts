@@ -12,10 +12,11 @@ const USER_FIELDS = /* GraphQL */ `
 const LOGIN = /* GraphQL */ `
   mutation Login($input: LoginInput!) {
     login(input: $input) {
-      accessToken
-      refreshToken
-      user {
-        ${USER_FIELDS}
+      data {
+        accessToken
+        user {
+          ${USER_FIELDS}
+        }
       }
     }
   }
@@ -36,22 +37,24 @@ const VERIFY_REGISTRATION_CODE = /* GraphQL */ `
 const REGISTER = /* GraphQL */ `
   mutation Register($input: RegisterInput!) {
     register(input: $input) {
-      accessToken
-      refreshToken
-      user {
-        ${USER_FIELDS}
+      data {
+        accessToken
+        user {
+          ${USER_FIELDS}
+        }
       }
     }
   }
 `;
 
 const REFRESH_TOKEN = /* GraphQL */ `
-  mutation RefreshToken($refreshToken: String!) {
-    refreshToken(refreshToken: $refreshToken) {
-      accessToken
-      refreshToken
-      user {
-        ${USER_FIELDS}
+  mutation RefreshToken {
+    refreshToken {
+      data {
+        accessToken
+        user {
+          ${USER_FIELDS}
+        }
       }
     }
   }
@@ -66,8 +69,10 @@ const ME = /* GraphQL */ `
 `;
 
 const LOGOUT = /* GraphQL */ `
-  mutation Logout($refreshToken: String!) {
-    logout(refreshToken: $refreshToken)
+  mutation Logout {
+    logout {
+      data
+    }
   }
 `;
 
@@ -75,11 +80,11 @@ export async function login(
   usernameOrEmail: string,
   password: string,
 ): Promise<AuthSession> {
-  const data = await graphqlRequest<{ login: AuthSession }>(LOGIN, {
+  const data = await graphqlRequest<{ login: { data: AuthSession } }>(LOGIN, {
     input: { usernameOrEmail, password },
   });
 
-  return data.login;
+  return data.login.data;
 }
 
 export async function sendRegistrationCode(email: string): Promise<void> {
@@ -109,17 +114,13 @@ export async function register(input: {
   password: string;
   verificationToken: string;
 }): Promise<AuthSession> {
-  const data = await graphqlRequest<{ register: AuthSession }>(REGISTER, { input });
-  return data.register;
+  const data = await graphqlRequest<{ register: { data: AuthSession } }>(REGISTER, { input });
+  return data.register.data;
 }
 
-export async function refreshAuthSession(refreshToken: string): Promise<AuthSession> {
-  const data = await graphqlRequest<{ refreshToken: AuthSession }>(
-    REFRESH_TOKEN,
-    { refreshToken },
-    refreshToken,
-  );
-  return data.refreshToken;
+export async function refreshAuthSession(): Promise<AuthSession> {
+  const data = await graphqlRequest<{ refreshToken: { data: AuthSession } }>(REFRESH_TOKEN);
+  return data.refreshToken.data;
 }
 
 export async function getMe(): Promise<AuthUser> {
@@ -127,10 +128,7 @@ export async function getMe(): Promise<AuthUser> {
   return data.me;
 }
 
-export async function logout(refreshToken: string): Promise<boolean> {
-  const data = await graphqlRequest<{ logout: boolean }>(
-    LOGOUT,
-    { refreshToken },
-  );
-  return data.logout;
+export async function logout(): Promise<boolean> {
+  const data = await graphqlRequest<{ logout: { data: boolean } }>(LOGOUT);
+  return data.logout.data;
 }

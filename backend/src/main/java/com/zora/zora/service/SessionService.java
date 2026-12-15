@@ -5,6 +5,7 @@ import com.zora.zora.model.UserSession;
 import com.zora.zora.repository.UserRepository;
 import com.zora.zora.repository.UserSessionRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
@@ -15,6 +16,7 @@ import java.util.HexFormat;
 import java.util.Optional;
 
 @Service
+@Profile("legacy-auth")
 public class SessionService {
 
     private final UserSessionRepository sessionRepository;

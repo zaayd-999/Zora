@@ -20,7 +20,7 @@ import java.util.Set;
 public class DatabaseRoleStartupCheck implements ApplicationRunner {
 
     public static final String SCHEMA_BEHIND_MESSAGE =
-            "Database schema is behind the code: apply migrations V2, V3 (see docs/apply-migrations.md)";
+            "Database schema is behind the code: apply migrations through V7 (see docs/apply-migrations.md)";
 
     private static final List<String> EXPECTED_COLUMNS = List.of(
             "users.role",
@@ -32,7 +32,10 @@ public class DatabaseRoleStartupCheck implements ApplicationRunner {
             "user_sessions.expires_at",
             "user_sessions.revoked_at",
             "user_sessions.device_label",
-            "user_sessions.ip_address"
+            "user_sessions.ip_address",
+            "user_sessions.device_id",
+            "devices.id",
+            "user_verification_codes.id"
     );
 
     private final JdbcTemplate jdbcTemplate;
@@ -76,7 +79,10 @@ public class DatabaseRoleStartupCheck implements ApplicationRunner {
                         ('user_sessions', 'expires_at'),
                         ('user_sessions', 'revoked_at'),
                         ('user_sessions', 'device_label'),
-                        ('user_sessions', 'ip_address')
+                        ('user_sessions', 'ip_address'),
+                        ('user_sessions', 'device_id'),
+                        ('devices', 'id'),
+                        ('user_verification_codes', 'id')
                       )
                     """,
                     String.class

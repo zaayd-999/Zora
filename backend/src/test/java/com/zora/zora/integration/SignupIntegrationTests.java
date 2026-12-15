@@ -39,9 +39,10 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
     private static final String REGISTER = """
             mutation Register($input: RegisterInput!) {
               register(input: $input) {
-                accessToken
-                refreshToken
-                user { id username email createdAt role }
+                data {
+                  accessToken
+                  user { id username email createdAt role }
+                }
               }
             }
             """;
@@ -49,8 +50,7 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
     private static final String RESET_PASSWORD = """
             mutation ResetPassword($input: ResetPasswordInput!) {
               resetPassword(input: $input) {
-                accessToken
-                user { id username role }
+                data
               }
             }
             """;
@@ -90,7 +90,7 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
                 null
         );
         assertNoErrors(registerResponse);
-        assertEquals("viewer", JsonPath.read(registerResponse, "$.data.register.user.role"));
+        assertEquals("viewer", JsonPath.read(registerResponse, "$.data.register.data.user.role"));
         assertEquals(
                 "viewer",
                 jdbcTemplate.queryForObject(
@@ -102,7 +102,7 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
 
         String loginResponse = login(username, password);
         assertNoErrors(loginResponse);
-        String accessToken = JsonPath.read(loginResponse, "$.data.login.accessToken");
+        String accessToken = JsonPath.read(loginResponse, "$.data.login.data.accessToken");
 
         String meResponse = graphQl(ME_QUERY, null, accessToken);
         assertNoErrors(meResponse);
@@ -121,7 +121,7 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
                 null
         );
 
-        assertErrorContains(response, "verification code is invalid");
+        assertErrorContains(response, "Invalid or expired verification code");
     }
 
     @Test
@@ -136,13 +136,12 @@ class SignupIntegrationTests extends AuthIntegrationTestSupport {
                 RESET_PASSWORD,
                 Map.of("input", Map.of(
                         "usernameOrEmail", PostgresTestDatabase.SEED_USERNAME,
-                        "code", "654321",
                         "password", "ChangedPass123!"
                 )),
                 null
         );
 
-        assertErrorContains(response, "Invalid or expired recovery code");
+        assertErrorContains(response, "Invalid or expired password recovery credential");
     }
 
     private void insertCode(String email, String code, String purpose) {

@@ -9,6 +9,7 @@ The backend does not run Flyway automatically (`spring.flyway.enabled=false` in 
 - **V3 — sessions:** creates `user_sessions` if absent, adds the nullable `device_label` and `ip_address` fields if absent, checks an existing table has the remaining columns the application expects, preserves existing session rows, imports non-null legacy refresh hashes, then removes `users.refresh_token_hash`. The imported legacy hashes receive a seven-day session expiration, matching the current session service. Existing revoked rows are not updated or deleted.
 - **V4 — server persistence:** creates Oracle and SSH server tables and owner indexes. Used on installations without pre-existing server tables.
 - **V6 — server registration alignment:** uses the live Oracle owner and username columns, adds encrypted password storage where missing, and corrects the SSH algorithm constraint where applicable.
+- **V7 — cookie sessions and recovery:** adds the `devices` and `user_verification_codes` tables and a nullable `user_sessions.device_id`. Existing users, roles, and session rows are preserved. The new login flow uses device-bound HTTP-only refresh cookies, so existing users need to sign in again.
 
 V2/V3 do not drop enum/type definitions and add no `NOT NULL` column without first populating existing rows and setting a default. V3 drops the legacy refresh-hash column only after copying it to `user_sessions`.
 

@@ -49,9 +49,10 @@ abstract class AuthIntegrationTestSupport {
     protected static final String LOGIN_MUTATION = """
             mutation Login($input: LoginInput!) {
               login(input: $input) {
-                accessToken
-                refreshToken
-                user { id username email createdAt role }
+                data {
+                  accessToken
+                  user { id username email createdAt role }
+                }
               }
             }
             """;
@@ -77,6 +78,8 @@ abstract class AuthIntegrationTestSupport {
     @MockitoBean
     protected MailService mailService;
 
+    private String sessionCookies;
+
     @DynamicPropertySource
     static void postgresProperties(DynamicPropertyRegistry registry) {
         PostgresTestDatabase database = PostgresTestDatabase.get();
@@ -87,6 +90,7 @@ abstract class AuthIntegrationTestSupport {
 
     @BeforeEach
     void resetDatabase() {
+        sessionCookies = null;
         jdbcTemplate.update("DELETE FROM user_sessions");
         jdbcTemplate.update("DELETE FROM email_verification_codes");
         jdbcTemplate.update("DELETE FROM users WHERE username <> ?", PostgresTestDatabase.SEED_USERNAME);
@@ -136,10 +140,19 @@ abstract class AuthIntegrationTestSupport {
         if (headers != null) {
             headers.forEach(builder::header);
         }
+        if (sessionCookies != null) {
+            builder.header(HttpHeaders.COOKIE, sessionCookies);
+        }
 
         MvcResult result = mockMvc.perform(builder)
                 .andExpect(status().isOk())
                 .andReturn();
+        if (query.contains("login(input:")) {
+            sessionCookies = result.getResponse().getHeaders(HttpHeaders.SET_COOKIE).stream()
+                    .map(header -> header.split(";", 2)[0])
+                    .reduce((first, second) -> first + "; " + second)
+                    .orElse(null);
+        }
         return result.getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
@@ -161,6 +174,19 @@ abstract class AuthIntegrationTestSupport {
                 .claim("type", "access")
                 .issuedAt(new Date(now.getTime() - 120_000))
                 .expiration(new Date(now.getTime() - 60_000))
+                .signWith(privateKey(), Jwts.SIG.RS256)
+                .compact();
+    }
+
+    protected String refreshJwt(UUID userId) {
+        Date now = new Date();
+        return Jwts.builder()
+                .id(UUID.randomUUID().toString())
+                .subject(userId.toString())
+                .claim("role", "admin")
+                .claim("type", "refresh")
+                .issuedAt(now)
+                .expiration(new Date(now.getTime() + 60_000))
                 .signWith(privateKey(), Jwts.SIG.RS256)
                 .compact();
     }

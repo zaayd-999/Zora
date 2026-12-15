@@ -30,10 +30,7 @@ function App() {
           );
      }
      const logout = () => {
-          const refreshToken = session.refreshToken;
-          if (refreshToken) {
-               void revokeServerSession(refreshToken).catch(() => undefined);
-          }
+          void revokeServerSession().catch(() => undefined);
           clearAuthSession();
           setSession(null);
      };

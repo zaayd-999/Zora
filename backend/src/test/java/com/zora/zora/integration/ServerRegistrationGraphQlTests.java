@@ -21,7 +21,7 @@ class ServerRegistrationGraphQlTests extends AuthIntegrationTestSupport {
         assertUnauthenticated(graphQl(query, null, null));
         String login = login(PostgresTestDatabase.SEED_USERNAME, PostgresTestDatabase.SEED_PASSWORD);
         assertNoErrors(login);
-        String token = JsonPath.read(login, "$.data.login.accessToken");
+        String token = JsonPath.read(login, "$.data.login.data.accessToken");
         String added = graphQl("""
                 mutation { addServer(input: {name: "dev", host: "localhost"}) { id } }
                 """, null, token);

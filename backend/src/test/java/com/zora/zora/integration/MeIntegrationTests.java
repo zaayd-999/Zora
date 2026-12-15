@@ -26,7 +26,7 @@ class MeIntegrationTests extends AuthIntegrationTestSupport {
                 PostgresTestDatabase.SEED_PASSWORD
         );
         assertNoErrors(login);
-        String accessToken = JsonPath.read(login, "$.data.login.accessToken");
+        String accessToken = JsonPath.read(login, "$.data.login.data.accessToken");
 
         String response = graphQl(ME_QUERY, null, accessToken);
 
@@ -62,14 +62,7 @@ class MeIntegrationTests extends AuthIntegrationTestSupport {
 
     @Test
     void meRejectsRefreshTokenUsedAsAccessToken() throws Exception {
-        String login = login(
-                PostgresTestDatabase.SEED_USERNAME,
-                PostgresTestDatabase.SEED_PASSWORD
-        );
-        assertNoErrors(login);
-        String refreshToken = JsonPath.read(login, "$.data.login.refreshToken");
-
-        String response = graphQl(ME_QUERY, null, refreshToken);
+        String response = graphQl(ME_QUERY, null, refreshJwt(PostgresTestDatabase.SEED_USER_ID));
 
         assertUnauthenticated(response);
     }

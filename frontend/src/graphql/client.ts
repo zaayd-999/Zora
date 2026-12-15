@@ -12,44 +12,44 @@ type GraphQLResponse<T> = {
 
 let refreshInFlight: Promise<AuthSession | null> | null = null;
 
-async function refreshSession(refreshToken: string): Promise<AuthSession | null> {
+async function refreshSession(): Promise<AuthSession | null> {
   if (refreshInFlight) return refreshInFlight;
 
   refreshInFlight = (async () => {
     try {
       const response = await fetch("/graphql", {
         method: "POST",
+        credentials: "include",
         headers: {
           "Content-Type": "application/json",
           Accept: "application/graphql-response+json, application/json",
-          Authorization: `Bearer ${refreshToken}`,
         },
         body: JSON.stringify({
           query: `
-            mutation RefreshToken($refreshToken: String!) {
-              refreshToken(refreshToken: $refreshToken) {
-                accessToken
-                refreshToken
-                user {
-                  id
-                  username
-                  email
-                  createdAt
-                  role
+            mutation RefreshToken {
+              refreshToken {
+                data {
+                  accessToken
+                  user {
+                    id
+                    username
+                    email
+                    createdAt
+                    role
+                  }
                 }
               }
             }
           `,
-          variables: { refreshToken },
         }),
       });
 
       if (!response.ok) return null;
-      const result = await response.json() as GraphQLResponse<{ refreshToken: AuthSession }>;
-      if (result.errors?.length || !result.data?.refreshToken) return null;
+      const result = await response.json() as GraphQLResponse<{ refreshToken: { data: AuthSession } }>;
+      if (result.errors?.length || !result.data?.refreshToken?.data) return null;
 
-      saveAuthSession(result.data.refreshToken);
-      return result.data.refreshToken;
+      saveAuthSession(result.data.refreshToken.data);
+      return result.data.refreshToken.data;
     } catch {
       return null;
     } finally {
@@ -70,6 +70,7 @@ export async function graphqlRequest<T>(
 
   const performRequest = async (bearerToken?: string) => fetch("/graphql", {
     method: "POST",
+    credentials: "include",
     headers: {
       "Content-Type": "application/json",
       Accept: "application/graphql-response+json, application/json",
@@ -90,8 +91,8 @@ export async function graphqlRequest<T>(
     const unauthenticated = result.errors.some((error) =>
       (error as { extensions?: { code?: string } }).extensions?.code === "UNAUTHENTICATED"
     );
-    if (unauthenticated && !authorizationToken && session?.refreshToken) {
-      const refreshedSession = await refreshSession(session.refreshToken);
+    if (unauthenticated && !authorizationToken) {
+      const refreshedSession = await refreshSession();
       if (refreshedSession) {
         response = await performRequest(refreshedSession.accessToken);
         if (!response.ok) {
