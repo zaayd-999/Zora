@@ -9,6 +9,8 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -85,7 +87,21 @@ public class JwtService {
 
     private byte[] readPem(String path) throws Exception {
         Resource resource = new DefaultResourceLoader().getResource(path);
-        try (InputStream inputStream = resource.getInputStream()) {
+        InputStream inputStream;
+        if (resource.exists()) {
+            inputStream = resource.getInputStream();
+        } else {
+            String localPath = path.startsWith("file:") ? path.substring("file:".length()) : path;
+            if (localPath.startsWith("classpath:")) {
+                localPath = localPath.substring("classpath:".length());
+            }
+            Path fallback = Path.of(localPath);
+            if (!Files.isRegularFile(fallback)) {
+                fallback = Path.of("src", "main", "resources", localPath);
+            }
+            inputStream = Files.newInputStream(fallback);
+        }
+        try (inputStream) {
             String pem = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8)
                     .replaceAll("-----(BEGIN|END) [A-Z ]+-----", "")
                     .replaceAll("\\s", "");
