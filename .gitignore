@@ -1,10 +1,31 @@
-HELP.md
-target/
-.mvn/wrapper/maven-wrapper.jar
-!**/src/main/**/target/
-!**/src/test/**/target/
+# Build outputs and dependencies
+**/target/
+**/build/
+**/node_modules/
+**/dist/
+**/dist-ssr/
+**/.mvn/wrapper/maven-wrapper.jar
 
-### STS ###
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!**/.env.example
+**/application-local.properties
+/backend/src/main/resources/keys/private.pem
+/backend/.local-keys/
+*.local
+
+# Logs and crash output
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# IDE and OS files
 .apt_generated
 .classpath
 .factorypath
@@ -12,52 +33,22 @@ target/
 .settings
 .springBeans
 .sts4-cache
-
-### IntelliJ IDEA ###
-.idea
+.idea/
+.vscode/
 *.iws
 *.iml
 *.ipr
-
-### NetBeans ###
 /nbproject/private/
 /nbbuild/
-/dist/
 /nbdist/
 /.nb-gradle/
-build/
-!**/src/main/**/build/
-!**/src/test/**/build/
-
-### VS Code ###
-.vscode/
-
-/src/main/resources/.env
-/src/main/resources/keys/private.pem
-/backend/src/main/resources/keys/private.pem
-/backend/.local-keys/
-
-####### Frontend
-**/node_modules/
-**/dist/
-
-# ===== Backend =====
-**/target/
-**/build/
-
-# Environment files and secrets
-.env
-.env.*
-**/.env
-**/.env.*
-!.env.example
-!**/.env.example
-**/application-local.properties
-
-# ===== Frontend =====
-
-# Logs
-*.log
-
-# Local workspace files
 *.code-workspace
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Legacy local file
+HELP.md
