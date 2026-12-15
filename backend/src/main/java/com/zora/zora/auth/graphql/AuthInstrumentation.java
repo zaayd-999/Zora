@@ -15,7 +15,8 @@ import java.util.Set;
 public class AuthInstrumentation extends SimplePerformantInstrumentation {
 
     private static final Set<String> GUEST_MUTATIONS = Set.of(
-            "login", "register", "sendRegistrationCode", "verifyRegistrationCode",
+            "login", "register", "sendRegistrationCode", "verifyRegistrationCode");
+    private static final Set<String> RECOVERY_MUTATIONS = Set.of(
             "passwordRecovery", "verifyResetCode", "resetPassword");
 
     @Override
@@ -29,6 +30,7 @@ public class AuthInstrumentation extends SimplePerformantInstrumentation {
             String field = environment.getFieldDefinition().getName();
             boolean mutation = environment.getParentType() == environment.getGraphQLSchema().getMutationType();
             boolean guestOnly = mutation && GUEST_MUTATIONS.contains(field);
+            boolean recovery = mutation && RECOVERY_MUTATIONS.contains(field);
             boolean logout = mutation && "logout".equals(field);
             boolean refresh = mutation && "refreshToken".equals(field);
             boolean authenticated = Boolean.TRUE.equals(
@@ -39,7 +41,7 @@ public class AuthInstrumentation extends SimplePerformantInstrumentation {
             if (guestOnly && authenticated) {
                 throw new ApiException("User is already logged in", "ALREADY_LOGGED_IN", ErrorType.BAD_REQUEST);
             }
-            if (!guestOnly && !logout && !refresh && !authenticated) {
+            if (!guestOnly && !recovery && !logout && !refresh && !authenticated) {
                 throw new ApiException("Login required", "UNAUTHENTICATED", ErrorType.UNAUTHORIZED);
             }
             return fetcher.get(environment);

@@ -76,6 +76,30 @@ const LOGOUT = /* GraphQL */ `
   }
 `;
 
+const PASSWORD_RECOVERY = /* GraphQL */ `
+  mutation PasswordRecovery($input: PasswordRecoveryInput!) {
+    passwordRecovery(input: $input) {
+      data
+    }
+  }
+`;
+
+const VERIFY_RESET_CODE = /* GraphQL */ `
+  mutation VerifyResetCode($input: VerifyResetCodeInput!) {
+    verifyResetCode(input: $input) {
+      data
+    }
+  }
+`;
+
+const RESET_PASSWORD = /* GraphQL */ `
+  mutation ResetPassword($input: ResetPasswordInput!) {
+    resetPassword(input: $input) {
+      data
+    }
+  }
+`;
+
 export async function login(
   usernameOrEmail: string,
   password: string,
@@ -131,4 +155,28 @@ export async function getMe(): Promise<AuthUser> {
 export async function logout(): Promise<boolean> {
   const data = await graphqlRequest<{ logout: { data: boolean } }>(LOGOUT);
   return data.logout.data;
+}
+
+export async function requestPasswordRecovery(usernameOrEmail: string): Promise<void> {
+  const result = await graphqlRequest<{ passwordRecovery: { data: boolean } }>(PASSWORD_RECOVERY, {
+    input: { usernameOrEmail },
+  });
+  if (!result.passwordRecovery.data) throw new Error("Could not request a recovery code.");
+}
+
+export async function verifyPasswordResetCode(
+  usernameOrEmail: string,
+  code: string,
+): Promise<void> {
+  const result = await graphqlRequest<{ verifyResetCode: { data: boolean } }>(VERIFY_RESET_CODE, {
+    input: { usernameOrEmail, code },
+  });
+  if (!result.verifyResetCode.data) throw new Error("The recovery code could not be verified.");
+}
+
+export async function resetPassword(usernameOrEmail: string, password: string): Promise<void> {
+  const result = await graphqlRequest<{ resetPassword: { data: boolean } }>(RESET_PASSWORD, {
+    input: { usernameOrEmail, password },
+  });
+  if (!result.resetPassword.data) throw new Error("Could not reset the password.");
 }

@@ -12,7 +12,10 @@ import {
 import {
   login,
   register,
+  requestPasswordRecovery,
+  resetPassword,
   sendRegistrationCode,
+  verifyPasswordResetCode,
   verifyRegistrationCode,
 } from "@/graphql/auth";
 import { Eye, EyeOff } from "lucide-react";
@@ -23,11 +26,16 @@ type LoginPageProps = {
 };
 
 type SignupStep = "email" | "verify" | "account";
+type RecoveryStep = "request" | "verify" | "reset";
+type AuthMode = "login" | "signup" | "recovery";
 
 export default function LoginPage({ onLogin }: LoginPageProps) {
-  const [mode, setMode] = useState<"login" | "signup">("login");
+  const [mode, setMode] = useState<AuthMode>("login");
   const [signupStep, setSignupStep] = useState<SignupStep>("email");
+  const [recoveryStep, setRecoveryStep] = useState<RecoveryStep>("request");
   const [usernameOrEmail, setUsernameOrEmail] = useState("");
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState("");
+  const [recoveryCode, setRecoveryCode] = useState("");
   const [email, setEmail] = useState("");
   const [username, setUsername] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
@@ -49,10 +57,13 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     setConfirmPassword("");
   }
 
-  function switchMode(nextMode: "login" | "signup") {
+  function switchMode(nextMode: AuthMode) {
     setError(null);
     setNotice(null);
     resetSignup();
+    setRecoveryStep("request");
+    setRecoveryIdentifier(nextMode === "recovery" ? usernameOrEmail.trim() : "");
+    setRecoveryCode("");
     setUsernameOrEmail("");
     setPassword("");
     setConfirmPassword("");
@@ -68,6 +79,23 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     try {
       if (mode === "login") {
         onLogin(await login(usernameOrEmail.trim(), password));
+      } else if (mode === "recovery") {
+        const identifier = recoveryIdentifier.trim();
+        if (recoveryStep === "request") {
+          await requestPasswordRecovery(identifier);
+          setRecoveryStep("verify");
+          setNotice("If the account exists, a 12-digit code has been sent to its email address.");
+        } else if (recoveryStep === "verify") {
+          await verifyPasswordResetCode(identifier, recoveryCode);
+          setRecoveryCode("");
+          setRecoveryStep("reset");
+          setNotice("Code verified. Choose a new password.");
+        } else {
+          await resetPassword(identifier, password);
+          switchMode("login");
+          setUsernameOrEmail(identifier);
+          setNotice("Your password was reset. Sign in with your new password.");
+        }
       } else if (signupStep === "email") {
         await sendRegistrationCode(email.trim().toLowerCase());
         setSignupStep("verify");
@@ -97,10 +125,15 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
     }
   }
 
-  const submitDisabled =
-    isSubmitting ||
-    (mode === "login"
-      ? !usernameOrEmail.trim() || !password
+  const submitDisabled = isSubmitting || (mode === "login"
+    ? !usernameOrEmail.trim() || !password
+    : mode === "recovery"
+      ? recoveryStep === "request"
+        ? !recoveryIdentifier.trim()
+        : recoveryStep === "verify"
+          ? !/^\d{12}$/.test(recoveryCode)
+          : password.length < 8 || password !== confirmPassword ||
+            new TextEncoder().encode(password).length > 72
       : signupStep === "email"
         ? !email.trim()
         : signupStep === "verify"
@@ -136,11 +169,17 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           }}
         >
           <Typography component="h1" sx={{ fontSize: 32, fontWeight: 800, color: "#252525" }}>
-            {mode === "login" ? "   Welcome back   " : "Create your account"}
+            {mode === "login" ? "Welcome back" : mode === "signup" ? "Create your account" : "Reset your password"}
           </Typography>
           <Typography sx={{ mt: 0.75, mb: 3, color: "#687080", fontSize: 14 }}>
             {mode === "login"
               ? ""
+              : mode === "recovery"
+                ? recoveryStep === "request"
+                  ? "Enter your username or email to request a recovery code."
+                  : recoveryStep === "verify"
+                    ? "Enter the 12-digit code sent to your account email. Codes expire after 15 minutes."
+                    : "Choose a new password for your account."
               : signupStep === "email"
                 ? "Start with your email. We’ll send you a verification code."
                 : signupStep === "verify"
@@ -199,6 +238,94 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                       ),
                     },
                   }}
+                />
+                <Box sx={{ textAlign: "right", mb: 2 }}>
+                  <Button
+                    type="button"
+                    size="small"
+                    disabled={isSubmitting}
+                    onClick={() => switchMode("recovery")}
+                    sx={{ textTransform: "none", color: "#bd4937" }}
+                  >
+                    Forgot password?
+                  </Button>
+                </Box>
+              </>
+            )}
+
+            {mode === "recovery" && recoveryStep === "request" && (
+              <TextField
+                fullWidth
+                required
+                autoFocus
+                autoComplete="username"
+                label="Username or email"
+                value={recoveryIdentifier}
+                onChange={(event) => setRecoveryIdentifier(event.target.value)}
+                disabled={isSubmitting}
+                sx={{ mb: 2.5 }}
+              />
+            )}
+
+            {mode === "recovery" && recoveryStep === "verify" && (
+              <TextField
+                fullWidth
+                required
+                autoFocus
+                autoComplete="one-time-code"
+                label="12-digit recovery code"
+                value={recoveryCode}
+                onChange={(event) => setRecoveryCode(event.target.value.replace(/\D/g, "").slice(0, 12))}
+                disabled={isSubmitting}
+                slotProps={{ htmlInput: { inputMode: "numeric", maxLength: 12 } }}
+                helperText="Check the email linked to your account."
+                sx={{ mb: 2.5 }}
+              />
+            )}
+
+            {mode === "recovery" && recoveryStep === "reset" && (
+              <>
+                <TextField
+                  fullWidth
+                  required
+                  autoFocus
+                  autoComplete="new-password"
+                  label="New password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  disabled={isSubmitting}
+                  helperText="Use at least 8 characters, up to 72 UTF-8 bytes."
+                  sx={{ mb: 2 }}
+                  slotProps={{
+                    input: {
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            type="button"
+                            aria-label={showPassword ? "Hide password" : "Show password"}
+                            onClick={() => setShowPassword((visible) => !visible)}
+                            edge="end"
+                          >
+                            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    },
+                  }}
+                />
+                <TextField
+                  fullWidth
+                  required
+                  autoComplete="new-password"
+                  label="Confirm new password"
+                  type={showPassword ? "text" : "password"}
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  disabled={isSubmitting}
+                  error={confirmPassword.length > 0 && password !== confirmPassword}
+                  helperText={confirmPassword.length > 0 && password !== confirmPassword ? "Passwords do not match." : undefined}
+                  sx={{ mb: 2.5 }}
                 />
               </>
             )}
@@ -315,6 +442,12 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                 ? "Please wait..."
                 : mode === "login"
                   ? "Sign in"
+                  : mode === "recovery"
+                    ? recoveryStep === "request"
+                      ? "Send recovery code"
+                      : recoveryStep === "verify"
+                        ? "Verify code"
+                        : "Reset password"
                   : signupStep === "email"
                     ? "Send verification code"
                     : signupStep === "verify"
@@ -322,6 +455,48 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
                       : "Create account"}
             </Button>
           </Box>
+
+          {mode === "recovery" && recoveryStep !== "request" && (
+            <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1.5 }}>
+              <Button
+                size="small"
+                disabled={isSubmitting}
+                onClick={() => {
+                  setError(null);
+                  setNotice(null);
+                  setRecoveryCode("");
+                  setPassword("");
+                  setConfirmPassword("");
+                  setRecoveryStep("request");
+                }}
+                sx={{ textTransform: "none" }}
+              >
+                Start over
+              </Button>
+              {recoveryStep === "verify" && (
+                <Button
+                  size="small"
+                  disabled={isSubmitting}
+                  onClick={async () => {
+                    setError(null);
+                    setNotice(null);
+                    setIsSubmitting(true);
+                    try {
+                      await requestPasswordRecovery(recoveryIdentifier.trim());
+                      setNotice("If the account exists, check its email for a valid code. A new code may take a minute.");
+                    } catch (err) {
+                      setError(err instanceof Error ? err.message : "Could not request another code.");
+                    } finally {
+                      setIsSubmitting(false);
+                    }
+                  }}
+                  sx={{ textTransform: "none" }}
+                >
+                  Resend code
+                </Button>
+              )}
+            </Box>
+          )}
 
           {mode === "signup" && signupStep !== "email" && (
             <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1.5 }}>
@@ -368,7 +543,7 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
           )}
 
           <Typography sx={{ mt: 2.5, textAlign: "center", color: "#687080", fontSize: 13 }}>
-            {mode === "login" ? "New to Zora? " : "Already have an account? "}
+            {mode === "login" ? "New to Zora? " : mode === "signup" ? "Already have an account? " : "Remember your password? "}
             <Button
               size="small"
               onClick={() => switchMode(mode === "login" ? "signup" : "login")}
