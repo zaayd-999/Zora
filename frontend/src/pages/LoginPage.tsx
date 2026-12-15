@@ -456,6 +456,22 @@ export default function LoginPage({ onLogin }: LoginPageProps) {
             </Button>
           </Box>
 
+          {mode === "recovery" && recoveryStep === "request" && (
+            <Button
+              fullWidth
+              type="button"
+              disabled={isSubmitting || !recoveryIdentifier.trim()}
+              onClick={() => {
+                setError(null);
+                setNotice(null);
+                setRecoveryStep("verify");
+              }}
+              sx={{ mt: 1.5, textTransform: "none", color: "#bd4937" }}
+            >
+              I already have a recovery code
+            </Button>
+          )}
+
           {mode === "recovery" && recoveryStep !== "request" && (
             <Box sx={{ display: "flex", justifyContent: "space-between", mt: 1.5 }}>
               <Button
