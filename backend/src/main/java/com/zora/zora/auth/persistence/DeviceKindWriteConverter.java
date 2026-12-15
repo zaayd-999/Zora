@@ -6,6 +6,7 @@ import org.springframework.data.jdbc.core.mapping.JdbcValue;
 import org.springframework.data.convert.WritingConverter;
 
 import java.sql.JDBCType;
+import java.util.Locale;
 
 
 
@@ -16,6 +17,6 @@ public class DeviceKindWriteConverter
     @Override
     public JdbcValue convert(DeviceKind source) {
         return JdbcValue.of(
-            source.name(), JDBCType.VARCHAR);
+            source.name().toLowerCase(Locale.ROOT), JDBCType.OTHER);
     }
 }

@@ -12,7 +12,7 @@ public interface UserVerificationCodeRepository extends CrudRepository<UserVerif
 
     @Query("""
             SELECT * FROM user_verification_codes
-            WHERE user_id = :userId AND type = 'PASSWORD_RECOVERY'
+            WHERE user_id = :userId AND type = 'password_recovery'
             ORDER BY issued_at DESC LIMIT 1
             """)
     Optional<UserVerificationCode> findLatestPasswordRecoveryCode(UUID userId);

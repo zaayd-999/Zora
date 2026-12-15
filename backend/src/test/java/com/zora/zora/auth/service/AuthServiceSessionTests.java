@@ -2,6 +2,7 @@ package com.zora.zora.auth.service;
 
 import com.zora.zora.auth.dto.CreatedSession;
 import com.zora.zora.auth.dto.LoginInput;
+import com.zora.zora.auth.dto.PasswordRecoveryInput;
 import com.zora.zora.auth.dto.RegisterInput;
 import com.zora.zora.auth.model.User;
 import com.zora.zora.auth.repository.UserRepository;
@@ -24,8 +25,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -92,5 +95,21 @@ class AuthServiceSessionTests {
         assertEquals("viewer", result.data().user().role());
         assertEquals("access-token", result.data().accessToken());
         assertTrue(response.getHeaders("Set-Cookie").stream().anyMatch(cookie -> cookie.startsWith("refresh_token=")));
+    }
+
+    @Test
+    void recoveryEmailsCodeOnlyForAnExistingAccount() {
+        User user = new User();
+        user.setId(UUID.randomUUID());
+        user.setEmail("member@example.test");
+        when(users.findByEmail("member@example.test")).thenReturn(Optional.of(user));
+        when(users.findByIdForUpdate(user.getId())).thenReturn(Optional.of(user));
+        when(codes.findLatestPasswordRecoveryCode(user.getId())).thenReturn(Optional.empty());
+
+        assertTrue(auth.passwordRecovery(new PasswordRecoveryInput("MEMBER@example.test")).data());
+        verify(mail).sendRecoveryCode(eq("member@example.test"),
+                argThat(code -> code.matches("\\d{12}")));
+        assertTrue(auth.passwordRecovery(new PasswordRecoveryInput("unknown@example.test")).data());
+        verify(mail, never()).sendRecoveryCode(eq("unknown@example.test"), any(String.class));
     }
 }
