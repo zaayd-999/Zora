@@ -1,3 +1,4 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
 import {
   Alert,
   Box,
@@ -82,18 +83,19 @@ function OverviewTab({ pdb }: { pdb: Pdb }) {
 }
 
 function DatafilesTab({ pdbName }: { pdbName: string }) {
+  const {target:{serverId}}=useOracleWorkspace();
   const [files, setFiles] = useState<Datafile[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
-    getPdbDatafiles(pdbName)
+    getPdbDatafiles(pdbName,serverId)
       .then((d) => { if (current) setFiles(d); })
       .catch((e: unknown) => { if (current) setError(e instanceof Error ? e.message : 'Failed'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [pdbName]);
+  }, [pdbName,serverId]);
 
   if (loading) return <DrawerSkeleton />;
   if (error) return <Alert severity="error" sx={{ m: 2 }}>{error}</Alert>;
@@ -129,18 +131,19 @@ function DatafilesTab({ pdbName }: { pdbName: string }) {
 }
 
 function ServicesTab({ pdbName }: { pdbName: string }) {
+  const {target:{serverId}}=useOracleWorkspace();
   const [services, setServices] = useState<Service[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
-    getPdbServices(pdbName)
+    getPdbServices(pdbName,serverId)
       .then((d) => { if (current) setServices(d); })
       .catch((e: unknown) => { if (current) setError(e instanceof Error ? e.message : 'Failed'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [pdbName]);
+  }, [pdbName,serverId]);
 
   if (loading) return <DrawerSkeleton />;
   if (error) return <Alert severity="error" sx={{ m: 2 }}>{error}</Alert>;
@@ -179,18 +182,19 @@ function ServicesTab({ pdbName }: { pdbName: string }) {
 }
 
 function SessionsTab({ pdbName }: { pdbName: string }) {
+  const {target:{serverId}}=useOracleWorkspace();
   const [sessions, setSessions] = useState<Session[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
-    getPdbSessions(pdbName)
+    getPdbSessions(pdbName,serverId)
       .then((d) => { if (current) setSessions(d); })
       .catch((e: unknown) => { if (current) setError(e instanceof Error ? e.message : 'Failed'); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
-  }, [pdbName]);
+  }, [pdbName,serverId]);
 
   if (loading) return <DrawerSkeleton />;
   if (error) return <Alert severity="error" sx={{ m: 2 }}>{error}</Alert>;

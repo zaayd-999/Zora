@@ -7,7 +7,16 @@ export type Server = {
   port: number | null;
   serviceName: string | null;
   username: string | null;
+  sshConfigured: boolean;
   status: "CONNECTED" | "NOT_CONNECTED";
+};
+
+export type SshInput = {
+  host: string;
+  port?: number | null;
+  username: string;
+  hostFingerprint: string;
+  privateKey: string;
 };
 
 export type ServerInput = {
@@ -17,6 +26,7 @@ export type ServerInput = {
   serviceName?: string | null;
   username?: string | null;
   password?: string | null;
+  ssh?: SshInput | null;
 };
 
 const SELECT_SERVER_FIELDS = /* GraphQL */ `
@@ -26,6 +36,7 @@ const SELECT_SERVER_FIELDS = /* GraphQL */ `
   port
   serviceName
   username
+  sshConfigured
   status
 `;
 
@@ -98,4 +109,34 @@ export async function updateServer(
   }>(UPDATE_SERVER, { id, input });
 
   return data.updateServer.status;
+}
+
+export async function configureServerSsh(id: string, input: SshInput): Promise<void> {
+  await graphqlRequest(
+    `mutation ConfigureServerSsh($id: ID!, $input: SshInput!) {
+      configureServerSsh(id: $id, input: $input) { id sshConfigured }
+    }`,
+    { id, input },
+  );
+}
+
+export async function removeServerSsh(id: string): Promise<void> {
+  await graphqlRequest(
+    `mutation RemoveServerSsh($id: ID!) {
+      removeServerSsh(id: $id) { id sshConfigured }
+    }`,
+    { id },
+  );
+}
+
+export async function testServerSsh(id: string): Promise<{ connected: boolean; message: string }> {
+  const data = await graphqlRequest<{
+    testServerSsh: { connected: boolean; message: string };
+  }>(
+    `mutation TestServerSsh($id: ID!) {
+      testServerSsh(id: $id) { connected message }
+    }`,
+    { id },
+  );
+  return data.testServerSsh;
 }

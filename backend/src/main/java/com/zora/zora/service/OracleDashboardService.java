@@ -5,11 +5,10 @@ import com.zora.zora.model.DashboardOverview;
 import com.zora.zora.model.SchemaTable;
 import com.zora.zora.model.Server;
 import com.zora.zora.model.TableCreationResult;
-import com.zora.zora.model.UserCreationResult;
+
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -18,7 +17,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import com.zora.zora.service.OracleConnectionManager.RegisteredConnection;
@@ -36,7 +34,7 @@ public class OracleDashboardService {
         this.connectionManager = connectionManager;
     }
 
-    public List<SchemaTable> listTables(UUID owner, String serverId) throws SQLException {
+    public List<SchemaTable> listTables(UUID owner, String serverId, String container) throws SQLException {
         RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
         String sql = """
                 SELECT table_name, num_rows, tablespace_name
@@ -44,7 +42,7 @@ public class OracleDashboardService {
                 ORDER BY table_name
                 """;
         List<SchemaTable> tables = new ArrayList<>();
-        try (Connection connection = openConnection(registered);
+        try (Connection connection = connectionManager.openConnection(registered, 10, container);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(5);
             try (ResultSet result = statement.executeQuery(sql)) {
@@ -62,7 +60,7 @@ public class OracleDashboardService {
     }
 
     public TableCreationResult createTable(
-            UUID owner, String serverId,
+            UUID owner, String serverId, String container,
             String tableName,
             List<TableColumnInput> columns,
             String adminPassword
@@ -90,8 +88,9 @@ public class OracleDashboardService {
 
         RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
         String sql = "CREATE TABLE " + safeTableName + " (" + String.join(", ", definitions) + ")";
-        try (Connection connection = openAdminConnection(registered, adminPassword);
+        try (Connection connection = openAdminConnection(registered, adminPassword, container);
              Statement statement = connection.createStatement()) {
+            OracleConnectionManager.requireWritableApplicationContainer(connection);
             statement.setQueryTimeout(10);
             statement.execute(sql);
         }
@@ -99,10 +98,10 @@ public class OracleDashboardService {
     }
 
     
-    public DashboardOverview getDashboard(UUID owner, String serverId, String range) throws SQLException {
+    public DashboardOverview getDashboard(UUID owner, String serverId, String container, String range) throws SQLException {
         RegisteredConnection registered = connectionManager.requireConnection(owner, serverId);
 
-        try (Connection connection = openConnection(registered)) {
+        try (Connection connection = connectionManager.openConnection(registered, 10, container)) {
             List<DashboardOverview.MetricError> errors = new ArrayList<>();
             DatabaseIdentity identity = readMetric(
                     connection,
@@ -171,45 +170,11 @@ public class OracleDashboardService {
         }
     }
 
-    private Connection openConnection(RegisteredConnection registered) throws SQLException {
-        return openConnection(registered, registered.password());
-    }
-
-    private Connection openAdminConnection(RegisteredConnection registered, String adminPassword) throws SQLException {
-        if (registered.username() == null || registered.username().isBlank()) {
-            throw new IllegalArgumentException("The registered Oracle server must include an administrator username.");
-        }
-        if (adminPassword == null || adminPassword.isBlank()) {
+    private Connection openAdminConnection(RegisteredConnection registered, String adminPassword, String container) throws SQLException {
+        if (adminPassword == null || adminPassword.isBlank())
             throw new IllegalArgumentException("Re-enter the Oracle administrator password to authorize this operation.");
-        }
-        return openConnection(registered, adminPassword);
+        return connectionManager.openConnection(new RegisteredConnection(registered.server(), registered.username(), adminPassword), 10, container);
     }
-
-    private Connection openConnection(RegisteredConnection registered, String password) throws SQLException {
-        Server server = registered.server();
-        if (server.serviceName() == null || server.serviceName().isBlank()) {
-            throw new IllegalArgumentException("An Oracle service name is required to load dashboard information.");
-        }
-
-        int port = server.port() == null ? 1521 : server.port();
-        if (port < 1 || port > 65535) {
-            throw new IllegalArgumentException("Oracle server port must be between 1 and 65535.");
-        }
-
-        Properties properties = new Properties();
-        if (registered.username() != null && !registered.username().isBlank()) {
-            properties.setProperty("user", registered.username());
-        }
-        if (password != null) {
-            properties.setProperty("password", password);
-        }
-        properties.setProperty("oracle.net.CONNECT_TIMEOUT", "5000");
-        properties.setProperty("oracle.jdbc.ReadTimeout", "5000");
-
-        String url = "jdbc:oracle:thin:@//" + server.host() + ":" + port + "/" + server.serviceName();
-        return DriverManager.getConnection(url, properties);
-    }
-
 
     private String validateIdentifier(String value, String label) {
         if (value == null || !ORACLE_IDENTIFIER.matcher(value).matches()) {

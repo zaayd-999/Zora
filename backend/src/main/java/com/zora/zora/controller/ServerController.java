@@ -1,6 +1,8 @@
 package com.zora.zora.controller;
 
 import com.zora.zora.dto.ServerInput;
+import com.zora.zora.dto.SshInput;
+import com.zora.zora.dto.SshConnectionTest;
 import com.zora.zora.dto.TableColumnInput;
 import com.zora.zora.model.DashboardOverview;
 import com.zora.zora.model.SchemaTable;
@@ -13,6 +15,7 @@ import com.zora.zora.repository.ServerRegistrationRepository;
 import graphql.GraphQLContext;
 import com.zora.zora.service.OracleDashboardService;
 import com.zora.zora.service.OracleUserService;
+import com.zora.zora.ssh.SSHService;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.QueryMapping;
@@ -20,6 +23,7 @@ import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.stereotype.Controller;
 
 import java.sql.SQLException;
+import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
@@ -49,13 +53,13 @@ public class ServerController {
     }
 
     @QueryMapping
-    public DashboardOverview dashboard(@Argument String serverId, @Argument String range, GraphQLContext context) throws SQLException {
-        return dashboardService.getDashboard(RegistrationOwner.from(context), serverId, range == null ? "1h" : range);
+    public DashboardOverview dashboard(@Argument String serverId, @Argument String container, @Argument String range, GraphQLContext context) throws SQLException {
+        return dashboardService.getDashboard(RegistrationOwner.from(context), serverId, container, range == null ? "1h" : range);
     }
 
     @QueryMapping
-    public List<SchemaTable> tables(@Argument String serverId, GraphQLContext context) throws SQLException {
-        return dashboardService.listTables(RegistrationOwner.from(context), serverId);
+    public List<SchemaTable> tables(@Argument String serverId, @Argument String container, GraphQLContext context) throws SQLException {
+        return dashboardService.listTables(RegistrationOwner.from(context), serverId, container);
     }
 
     @MutationMapping
@@ -74,26 +78,50 @@ public class ServerController {
     }
 
     @MutationMapping
+    public Server configureServerSsh(@Argument String id, @Argument SshInput input, GraphQLContext context) {
+        return registrations.configureSsh(RegistrationOwner.from(context), UUID.fromString(id), input);
+    }
+
+    @MutationMapping
+    public Server removeServerSsh(@Argument String id, GraphQLContext context) {
+        return registrations.removeSsh(RegistrationOwner.from(context), UUID.fromString(id));
+    }
+
+    @MutationMapping
+    public SshConnectionTest testServerSsh(@Argument String id, GraphQLContext context) {
+        var config = registrations.resolveSsh(RegistrationOwner.from(context), UUID.fromString(id));
+        try (SSHService connection = SSHService.connect(config.host(), config.port(), config.username(),
+                config.privateKey(), config.hostFingerprint())) {
+            return new SshConnectionTest(connection.isConnected(), "SSH authentication succeeded.");
+        } catch (IOException | RuntimeException failure) {
+            return new SshConnectionTest(false,
+                    "SSH connection failed. Check the host, port, host fingerprint, username and private key.");
+        }
+    }
+
+    @MutationMapping
     public TableCreationResult createOracleTable(
             @Argument String serverId,
+            @Argument String container,
             @Argument String tableName,
             @Argument List<TableColumnInput> columns,
             @Argument String adminPassword,
             GraphQLContext context
     ) throws SQLException {
-        return dashboardService.createTable(RegistrationOwner.from(context), serverId, tableName, columns, adminPassword);
+        return dashboardService.createTable(RegistrationOwner.from(context), serverId, container, tableName, columns, adminPassword);
     }
 
     @MutationMapping
     public UserCreationResult createOracleUser(
             @Argument String serverId,
+            @Argument String container,
             @Argument String username,
             @Argument String password,
             @Argument String adminPassword,
             @Argument List<String> privileges,
             GraphQLContext context
     ) throws SQLException {
-        return userService.createUser(RegistrationOwner.from(context), serverId, username, password, adminPassword, privileges);
+        return userService.createUser(RegistrationOwner.from(context), serverId, container, username, password, adminPassword, privileges);
     }
 
     @SchemaMapping(typeName = "Server")

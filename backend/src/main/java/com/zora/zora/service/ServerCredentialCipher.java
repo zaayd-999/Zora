@@ -1,6 +1,8 @@
 package com.zora.zora.service;
 
 import com.zora.zora.config.EnvLoader;
+import com.zora.zora.common.error.ApiException;
+import org.springframework.graphql.execution.ErrorType;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
@@ -50,8 +52,7 @@ public class ServerCredentialCipher {
     }
 
     private byte[] crypt(int mode, UUID id, byte[] nonce, byte[] value) {
-        byte[] key = Base64.getDecoder().decode(configuredKey.get());
-        if (key.length != 32) throw new IllegalStateException("ZORA_SERVER_CREDENTIAL_KEY must encode 32 bytes");
+        byte[] key = encryptionKey();
         try {
             Cipher cipher = Cipher.getInstance("AES/GCM/NoPadding");
             cipher.init(mode, new SecretKeySpec(key, "AES"), new GCMParameterSpec(128, nonce));
@@ -60,5 +61,19 @@ public class ServerCredentialCipher {
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("Could not process the stored Oracle credential", e);
         }
+    }
+
+    private byte[] encryptionKey() {
+        try {
+            String configured = configuredKey.get();
+            if (configured != null && !configured.isBlank()) {
+                byte[] decoded = Base64.getDecoder().decode(configured);
+                if (decoded.length == 32) return decoded;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // The configuration is missing or invalid. Never expose its value.
+        }
+        throw new ApiException("Server credential encryption is not configured. Contact the Zora administrator.",
+                "SERVER_CREDENTIAL_KEY_INVALID", ErrorType.INTERNAL_ERROR);
     }
 }

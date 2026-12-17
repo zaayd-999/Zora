@@ -1,3 +1,4 @@
+import { targetParams } from '@/graphql/containers';
 import { graphqlRequest } from "@/graphql/client";
 import type { Server } from "@/graphql/servers";
 
@@ -24,8 +25,8 @@ export type DashboardOverview = {
 };
 
 const GET_DASHBOARD = /* GraphQL */ `
-  query Dashboard($serverId: ID!, $range: String!) {
-    dashboard(serverId: $serverId, range: $range) {
+  query Dashboard($serverId: ID!, $container: String, $range: String!) {
+    dashboard(serverId: $serverId, container: $container, range: $range) {
       server {
         id
         name
@@ -69,7 +70,7 @@ export async function getDashboard(
 ): Promise<DashboardOverview> {
   const data = await graphqlRequest<{ dashboard: DashboardOverview }>(
     GET_DASHBOARD,
-    { serverId, range },
+    { ...targetParams(serverId), range },
   );
 
   return data.dashboard;

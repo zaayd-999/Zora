@@ -5,7 +5,10 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
+  Switch,
   TextField,
+  Typography,
 } from "@mui/material";
 import { useState } from "react";
 import type { ServerInput } from "@/graphql/servers";
@@ -29,7 +32,13 @@ export default function AddServerDialog({
     serviceName: "",
     username: "",
     password: "",
+    sshHost: "",
+    sshPort: "22",
+    sshUsername: "",
+    sshFingerprint: "",
+    sshPrivateKey: "",
   });
+  const [sshEnabled, setSshEnabled] = useState(false);
   const [ submitting, setSubmitting ] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,9 +46,21 @@ export default function AddServerDialog({
     setValues((current) => ({ ...current, [field]: value }));
   }
 
+  function handleClose() {
+    setValue("sshPrivateKey", "");
+    setValue("password", "");
+    setError(null);
+    onClose();
+  }
+
   async function handleConnect() {
     if (!values.name.trim() || !values.host.trim()) {
       setError("Server name and host are required.");
+      return;
+    }
+    if (sshEnabled && (!values.sshHost.trim() || !values.sshUsername.trim()
+      || !values.sshFingerprint.trim() || !values.sshPrivateKey.trim())) {
+      setError("Complete every SSH field before connecting.");
       return;
     }
 
@@ -54,6 +75,13 @@ export default function AddServerDialog({
         serviceName: values.serviceName.trim() || null,
         username: values.username.trim() || null,
         password: values.password || null,
+        ssh: sshEnabled ? {
+          host: values.sshHost.trim(),
+          port: Number(values.sshPort || 22),
+          username: values.sshUsername.trim(),
+          hostFingerprint: values.sshFingerprint.trim(),
+          privateKey: values.sshPrivateKey.trim(),
+        } : null,
       } satisfies ServerInput);
 
       setValues({
@@ -63,8 +91,14 @@ export default function AddServerDialog({
         serviceName: "",
         username: "",
         password: "",
+        sshHost: "",
+        sshPort: "22",
+        sshUsername: "",
+        sshFingerprint: "",
+        sshPrivateKey: "",
       });
-      onClose();
+      setSshEnabled(false);
+      handleClose();
       onAdded(state);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to add server.");
@@ -76,7 +110,7 @@ export default function AddServerDialog({
   return (
     <Dialog
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       aria-labelledby="add-server-title"
       fullWidth
       maxWidth="sm"
@@ -97,7 +131,7 @@ export default function AddServerDialog({
 
           <TextField
             label="IP address or hostname"
-            placeholder="192.168.1.20"
+            placeholder="0.0.0.0"
             fullWidth
             value={values.host}
             onChange={(event) => setValue("host", event.target.value)}
@@ -114,7 +148,7 @@ export default function AddServerDialog({
 
           <TextField
             label="Oracle service name"
-            placeholder="FREEPDB1"
+            placeholder="ORCPDB"
             fullWidth
             value={values.serviceName}
             onChange={(event) => setValue("serviceName", event.target.value)}
@@ -135,6 +169,33 @@ export default function AddServerDialog({
             onChange={(event) => setValue("password", event.target.value)}
           />
 
+          <FormControlLabel
+            control={<Switch checked={sshEnabled} onChange={(event) => setSshEnabled(event.target.checked)} />}
+            label="Set up SSH access for future RMAN operations"
+          />
+          {sshEnabled && (
+            <Box sx={{ display: "grid", gap: 2 }}>
+              <Typography variant="body2" color="text.secondary">
+                SSH connects to the Oracle host operating system, separate from the database connection.
+                Use a trusted SHA256 host fingerprint and an unencrypted private key.
+              </Typography>
+              <TextField label="SSH host" value={values.sshHost}
+                onChange={(event) => setValue("sshHost", event.target.value)} fullWidth />
+              <TextField label="SSH port" type="number" value={values.sshPort}
+                onChange={(event) => setValue("sshPort", event.target.value)} fullWidth />
+              <TextField label="SSH username" value={values.sshUsername}
+                onChange={(event) => setValue("sshUsername", event.target.value)} fullWidth />
+              <TextField label="SSH host fingerprint" placeholder="SHA256:..."
+                value={values.sshFingerprint}
+                onChange={(event) => setValue("sshFingerprint", event.target.value)}
+                helperText="Verify the host key on the server before entering it here." fullWidth />
+              <TextField label="SSH private key" value={values.sshPrivateKey}
+                onChange={(event) => setValue("sshPrivateKey", event.target.value)}
+                multiline minRows={3} maxRows={7} fullWidth
+                helperText="Zora encrypts this key and never returns it to the browser." />
+            </Box>
+          )}
+
           {error && (
             <Box sx={{ color: "error.main" }}>{error}</Box>
           )}
@@ -142,7 +203,7 @@ export default function AddServerDialog({
       </DialogContent>
 
       <DialogActions sx={{ px: 3, pb: 2 }}>
-        <Button onClick={onClose}>Cancel</Button>
+        <Button onClick={handleClose}>Cancel</Button>
 
         <Button variant="contained" onClick={handleConnect} disabled={submitting}>
           {submitting ? "Connecting…" : "Connect"}

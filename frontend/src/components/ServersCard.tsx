@@ -10,6 +10,7 @@ type ServersCardProps = {
   onAddServer: () => void;
   onDeleteServer: (server: Server) => void;
   onRetry: () => void;
+  onUpdated: () => void;
   searchValue?: string;
 };
 
@@ -20,6 +21,7 @@ export default function ServersCard({
   onAddServer,
   onDeleteServer,
   onRetry,
+  onUpdated,
   searchValue = "",
 }: ServersCardProps) {
   return (
@@ -121,6 +123,7 @@ export default function ServersCard({
             key={server.id}
             server={server}
             onDelete={onDeleteServer}
+            onUpdated={onUpdated}
           />
         ))}
       </Box>

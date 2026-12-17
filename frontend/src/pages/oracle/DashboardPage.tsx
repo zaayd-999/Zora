@@ -1,10 +1,11 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
+import { targetKey } from '@/graphql/containers';
 import {
   Alert,
   Box,
   Button,
   Chip,
   LinearProgress,
-  MenuItem,
   Paper,
   Skeleton,
   TextField,
@@ -28,7 +29,6 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { getDashboard, type DashboardOverview } from '@/graphql/dashboard';
-import { listServers, type Server as OracleServer } from '@/graphql/servers';
 
 const metricCards: {
   label: string;
@@ -94,35 +94,12 @@ function formatMb(value: number) {
 
 export default function DashboardPage() {
   const [range, setRange] = useState('1h');
-  const [servers, setServers] = useState<OracleServer[]>([]);
-  const [selectedServerId, setSelectedServerId] = useState('');
+  const {servers,target,loading:serversLoading,error:serversError}=useOracleWorkspace();
+  const selectedServerId=targetKey(target);
   const [dashboard, setDashboard] = useState<DashboardOverview | null>(null);
-  const [serversLoading, setServersLoading] = useState(true);
   const [dashboardLoading, setDashboardLoading] = useState(false);
-  const [serversError, setServersError] = useState<string | null>(null);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [refreshCounter, setRefreshCounter] = useState(0);
-
-  useEffect(() => {
-    let current = true;
-    listServers()
-      .then((items) => {
-        if (!current) return;
-        setServers(items);
-        setSelectedServerId((selected) =>
-          items.some((server) => server.id === selected) ? selected : items[0]?.id ?? '',
-        );
-      })
-      .catch((error: unknown) => {
-        if (current) setServersError(error instanceof Error ? error.message : 'Could not load Oracle servers.');
-      })
-      .finally(() => {
-        if (current) setServersLoading(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
 
   useEffect(() => {
     if (!selectedServerId) {
@@ -154,7 +131,7 @@ export default function DashboardPage() {
     };
   }, [selectedServerId, range, refreshCounter]);
 
-  const selectedServer = servers.find((server) => server.id === selectedServerId);
+  const selectedServer = servers.find((server) => server.id === target.serverId);
   const connectionLabel = dashboard
     ? 'Connected'
     : dashboardLoading
@@ -298,21 +275,7 @@ export default function DashboardPage() {
           >
             <Database size={20} />
           </Box>
-          <TextField
-            select
-            size="small"
-            label="Oracle server"
-            value={selectedServerId}
-            onChange={(event) => setSelectedServerId(event.target.value)}
-            disabled={serversLoading || servers.length === 0}
-            sx={{ minWidth: { xs: '100%', sm: 230 } }}
-          >
-            {servers.map((server) => (
-              <MenuItem key={server.id} value={server.id}>
-                {server.name}
-              </MenuItem>
-            ))}
-          </TextField>
+          <TextField size="small" label="Oracle container" value={target.container} slotProps={{input:{readOnly:true}}}/>
           <Box sx={{ minWidth: 140 }}>
             <Typography sx={{ fontSize: 12, fontWeight: 600 }}>
               {dashboard?.databaseName ?? selectedServer?.name ?? 'Oracle database'}

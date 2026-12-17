@@ -52,7 +52,9 @@ public class JwtGraphQlInterceptor implements WebGraphQlInterceptor {
     private static final Set<String> REFRESH_MUTATIONS = Set.of("refreshToken");
     private static final Set<String> DESTRUCTIVE_MUTATIONS = Set.of(
             "removeServer", "createPdb", "dropPdb", "closePdb",
-            "openPdb", "startExport", "startImport", "cancelJob", "deleteJob"
+            "openPdb", "savePdbState", "startExport", "startImport", "cancelJob", "deleteJob", "editOraclePrincipal",
+            "startMigration", "migrationJobAction", "migrationDirectory", "migrationClonePdb", "migrationRecompile",
+            "migrationTablespaceState", "startMigrationTransfer"
     );
 
     private final JwtService jwtService;

@@ -9,6 +9,10 @@ public record Server(
         String host,
         Integer port,
         String serviceName,
-        String username
+        String username,
+        boolean sshConfigured
 ) {
+    public Server(String id, String name, String host, Integer port, String serviceName, String username) {
+        this(id, name, host, port, serviceName, username, false);
+    }
 }

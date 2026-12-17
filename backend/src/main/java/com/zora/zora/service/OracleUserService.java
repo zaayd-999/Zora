@@ -1,18 +1,15 @@
 package com.zora.zora.service;
 
-import com.zora.zora.model.Server;
 import com.zora.zora.model.UserCreationResult;
 import org.springframework.stereotype.Service;
 
 import java.sql.Connection;
-import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
 import com.zora.zora.service.OracleConnectionManager.RegisteredConnection;
@@ -37,8 +34,13 @@ public class OracleUserService {
         this.connectionManager = connectionManager;
     }
 
+    public UserCreationResult createUser(UUID owner, String serverId, String username, String password,
+                                         String adminPassword, List<String> privileges) throws SQLException {
+        return createUser(owner, serverId, null, username, password, adminPassword, privileges);
+    }
+
     public UserCreationResult createUser(
-            UUID owner, String serverId,
+            UUID owner, String serverId, String selectedContainer,
             String username,
             String password,
             String adminPassword,
@@ -79,45 +81,24 @@ public class OracleUserService {
             );
         }
 
-        Server server = registered.server();
-
-        if (server.serviceName() == null || server.serviceName().isBlank()) {
-            throw new IllegalArgumentException(
-                    "An Oracle service name is required to create a user."
-            );
-        }
-
-        int port = server.port() == null ? 1521 : server.port();
-        if (port < 1 || port > 65535) {
-            throw new IllegalArgumentException(
-                    "Oracle server port must be between 1 and 65535."
-            );
-        }
-
-        String url = "jdbc:oracle:thin:@//"
-                + server.host() + ":"
-                + port + "/"
-                + server.serviceName();
-
-        Properties properties = new Properties();
-        properties.setProperty("user", registered.username());
-        properties.setProperty("password", adminPassword);
-        properties.setProperty("oracle.net.CONNECT_TIMEOUT", "5000");
-        properties.setProperty("oracle.jdbc.ReadTimeout", "5000");
-
         String quotedPassword =
                 "\"" + password.replace("\"", "\"\"") + "\"";
 
         try (Connection connection =
-                     DriverManager.getConnection(url, properties);
+                     connectionManager.openConnection(new RegisteredConnection(registered.server(), registered.username(), adminPassword), 10, selectedContainer);
              Statement statement = connection.createStatement()) {
 
             statement.setQueryTimeout(10);
 
-            statement.execute(
-                    "ALTER SESSION SET \"_ORACLE_SCRIPT\"=TRUE"
-            );
-            
+            // Local application users must be created in a PDB (or a non-CDB),
+            // not through Oracle's internal script mode which can mark them as system-maintained.
+            try (var container = statement.executeQuery("SELECT SYS_CONTEXT('USERENV', 'CON_NAME') FROM DUAL")) {
+                if (container.next() && ("CDB$ROOT".equalsIgnoreCase(container.getString(1))
+                        || "PDB$SEED".equalsIgnoreCase(container.getString(1)))) {
+                    throw new IllegalArgumentException("Select a writable PDB service to create a local Oracle user.");
+                }
+            }
+
             statement.execute(
                     "CREATE USER " + safeUsername
                             + " IDENTIFIED BY " + quotedPassword

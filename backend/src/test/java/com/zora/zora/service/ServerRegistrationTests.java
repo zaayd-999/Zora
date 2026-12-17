@@ -1,6 +1,8 @@
 package com.zora.zora.service;
 
 import com.zora.zora.dto.ServerInput;
+import com.zora.zora.common.error.ApiException;
+import com.zora.zora.dto.SshInput;
 import com.zora.zora.repository.ServerRegistrationRepository;
 import com.zora.zora.support.PostgresTestDatabase;
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,20 @@ class ServerRegistrationTests {
         assertNotEquals(encrypted, cipher.encrypt(id, "oracle-password"));
         assertEquals("oracle-password", cipher.decrypt(id, encrypted));
         assertThrows(IllegalStateException.class, () -> cipher.decrypt(UUID.randomUUID(), encrypted));
+    }
+
+    @Test
+    void missingOrInvalidEncryptionKeyProducesAnActionableError() {
+        UUID id = UUID.randomUUID();
+        for (String invalid : new String[]{null, "", "not base64!", "YWJj"}) {
+            var cipher = new ServerCredentialCipher(() -> invalid);
+            var error = assertThrows(ApiException.class, () -> cipher.encrypt(id, "oracle-password"));
+            assertEquals("SERVER_CREDENTIAL_KEY_INVALID", error.getCode());
+            assertFalse(error.getMessage().contains("oracle-password"));
+        }
+        var missing = new ServerCredentialCipher(() -> { throw new IllegalArgumentException("Missing environment variable"); });
+        assertEquals("SERVER_CREDENTIAL_KEY_INVALID",
+                assertThrows(ApiException.class, () -> missing.encrypt(id, "oracle-password")).getCode());
     }
 
     @Test
@@ -55,5 +71,28 @@ class ServerRegistrationTests {
         assertEquals("replacement", reopened.resolve(owner, id).password());
         assertTrue(reopened.remove(owner, id));
         assertThrows(IllegalArgumentException.class, () -> repo.resolve(owner, id));
+    }
+
+    @Test
+    @EnabledIf("com.zora.zora.support.PostgresTestDatabase#isAvailable")
+    void sshSettingsAreEncryptedOwnedAndRemovable() {
+        var db = PostgresTestDatabase.get();
+        var jdbc = new JdbcTemplate(new DriverManagerDataSource(db.jdbcUrl(), db.username(), db.password()));
+        var repo = new ServerRegistrationRepository(jdbc, new ServerCredentialCipher(() -> key));
+        UUID owner = PostgresTestDatabase.SEED_USER_ID;
+        UUID other = UUID.randomUUID();
+        var server = repo.add(owner, new ServerInput("ssh-test", "localhost", null, "FREE", "dba", null));
+        UUID id = UUID.fromString(server.id());
+        var input = new SshInput("oracle.example.test", 22, "oracle",
+                "SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA", "-----BEGIN OPENSSH PRIVATE KEY-----\nsecret\n-----END OPENSSH PRIVATE KEY-----");
+        assertTrue(repo.configureSsh(owner, id, input).sshConfigured());
+        assertEquals(input.privateKey(), repo.resolveSsh(owner, id).privateKey());
+        assertNotEquals(input.privateKey(), jdbc.queryForObject(
+                "SELECT ssh_private_key_encrypted FROM servers_oracle WHERE id = ?", String.class, id));
+        assertThrows(IllegalArgumentException.class, () -> repo.resolveSsh(other, id));
+        assertThrows(IllegalArgumentException.class, () -> repo.configureSsh(other, id, input));
+        assertFalse(repo.removeSsh(owner, id).sshConfigured());
+        assertThrows(IllegalArgumentException.class, () -> repo.resolveSsh(owner, id));
+        repo.remove(owner, id);
     }
 }

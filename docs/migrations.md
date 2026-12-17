@@ -10,6 +10,7 @@ The backend does not run Flyway automatically (`spring.flyway.enabled=false` in 
 - **V4 — server persistence:** creates Oracle and SSH server tables and owner indexes. Used on installations without pre-existing server tables.
 - **V6 — server registration alignment:** uses the live Oracle owner and username columns, adds encrypted password storage where missing, and corrects the SSH algorithm constraint where applicable.
 - **V7 — cookie sessions and recovery:** adds the `devices` and `user_verification_codes` tables and a nullable `user_sessions.device_id`. Existing users, roles, and session rows are preserved. The new login flow uses device-bound HTTP-only refresh cookies, so existing users need to sign in again.
+- **V8 — Oracle server SSH:** adds nullable SSH host, port, username, pinned host fingerprint, and encrypted private key columns to `servers_oracle`. Existing Oracle registrations continue to work. Apply it manually before deploying the SSH form and API. The existing `ZORA_SERVER_CREDENTIAL_KEY` also encrypts SSH private keys; preserve that key and do not put private keys in source control.
 
 V2/V3 do not drop enum/type definitions and add no `NOT NULL` column without first populating existing rows and setting a default. V3 drops the legacy refresh-hash column only after copying it to `user_sessions`.
 

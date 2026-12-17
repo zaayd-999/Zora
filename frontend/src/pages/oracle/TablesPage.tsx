@@ -1,3 +1,5 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
+import { targetKey } from '@/graphql/containers';
 import {
   Alert,
   Box,
@@ -24,7 +26,6 @@ import {
 } from '@mui/material';
 import { Plus, RefreshCw, Table2, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
-import { listServers, type Server as OracleServer } from '@/graphql/servers';
 import { listTables, type SchemaTable } from '@/graphql/tables';
 import { createOracleTable, type TableColumnInput } from '@/graphql/administration';
 
@@ -32,32 +33,13 @@ const tableColumnTypes = ['NUMBER', 'VARCHAR2(255)', 'DATE', 'TIMESTAMP', 'CLOB'
 const isOracleId = (v: string) => /^[A-Za-z][A-Za-z0-9_]{0,29}$/.test(v);
 
 export default function TablesPage() {
-  const [servers, setServers] = useState<OracleServer[]>([]);
-  const [selectedServerId, setSelectedServerId] = useState('');
+  const {servers,target,loading:loadingServers,error:serversError}=useOracleWorkspace();
+  const selectedServerId=targetKey(target);
   const [tables, setTables] = useState<SchemaTable[]>([]);
-  const [loadingServers, setLoadingServers] = useState(true);
   const [loadingTables, setLoadingTables] = useState(false);
-  const [serversError, setServersError] = useState<string | null>(null);
   const [tablesError, setTablesError] = useState<string | null>(null);
   const [refreshCounter, setRefreshCounter] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
-
-  useEffect(() => {
-    let current = true;
-    listServers()
-      .then((items) => {
-        if (!current) return;
-        setServers(items);
-        setSelectedServerId((prev) =>
-          items.some((s) => s.id === prev) ? prev : items[0]?.id ?? '',
-        );
-      })
-      .catch((err: unknown) => {
-        if (current) setServersError(err instanceof Error ? err.message : 'Could not load servers.');
-      })
-      .finally(() => { if (current) setLoadingServers(false); });
-    return () => { current = false; };
-  }, []);
 
   useEffect(() => {
     if (!selectedServerId) return;
@@ -77,7 +59,7 @@ export default function TablesPage() {
     };
   }, [selectedServerId, refreshCounter]);
 
-  const selectedServer = servers.find((s) => s.id === selectedServerId);
+  const selectedServer = servers.find((s) => s.id === target.serverId);
 
   return (
     <Box component="main" sx={{ flex: 1, minWidth: 0, px: { xs: 2, md: 3 }, py: 2.5, color: '#202124' }}>
@@ -171,21 +153,7 @@ export default function TablesPage() {
           >
             <Table2 size={20} />
           </Box>
-          <TextField
-            select
-            size="small"
-            label="Oracle server"
-            value={selectedServerId}
-            onChange={(e) => setSelectedServerId(e.target.value)}
-            disabled={loadingServers || servers.length === 0}
-            sx={{ minWidth: { xs: '100%', sm: 230 } }}
-          >
-            {servers.map((s) => (
-              <MenuItem key={s.id} value={s.id}>
-                {s.name}
-              </MenuItem>
-            ))}
-          </TextField>
+          <TextField size="small" label="Oracle container" value={target.container} slotProps={{input:{readOnly:true}}}/>
           {selectedServer && (
             <Typography color="text.secondary" sx={{ fontSize: 11 }}>
               {selectedServer.host}:{selectedServer.port ?? 1521}

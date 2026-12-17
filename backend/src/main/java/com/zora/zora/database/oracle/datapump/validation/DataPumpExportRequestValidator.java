@@ -87,17 +87,6 @@ public class DataPumpExportRequestValidator
             valid = false;
         }
 
-        // TRANSPORTABLE is not supported in Zora v1.
-        if (request.mode() == PumpMode.TRANSPORTABLE) {
-            addViolation(
-                    context,
-                    "mode",
-                    "TRANSPORTABLE mode is not supported yet"
-            );
-
-            valid = false;
-        }
-
         return valid;
     }
 

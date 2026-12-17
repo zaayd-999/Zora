@@ -1,3 +1,4 @@
+import { targetParams } from '@/graphql/containers';
 import { graphqlRequest } from '@/graphql/client';
 
 export type SchemaTable = {
@@ -7,8 +8,8 @@ export type SchemaTable = {
 };
 
 const LIST_TABLES = /* GraphQL */ `
-  query ListTables($serverId: ID!) {
-    tables(serverId: $serverId) {
+  query ListTables($serverId: ID!, $container: String) {
+    tables(serverId: $serverId, container: $container) {
       name
       numRows
       tablespace
@@ -17,6 +18,6 @@ const LIST_TABLES = /* GraphQL */ `
 `;
 
 export async function listTables(serverId: string): Promise<SchemaTable[]> {
-  const data = await graphqlRequest<{ tables: SchemaTable[] }>(LIST_TABLES, { serverId });
+  const data = await graphqlRequest<{ tables: SchemaTable[] }>(LIST_TABLES, targetParams(serverId));
   return data.tables;
 }

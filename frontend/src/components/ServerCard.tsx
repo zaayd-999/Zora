@@ -1,14 +1,33 @@
-import { Box, Chip, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Chip, IconButton, Paper, Tooltip, Typography } from "@mui/material";
+import { useState } from "react";
 import { Trash2 } from "lucide-react";
 import type { Server } from "@/graphql/servers";
+import { testServerSsh } from "@/graphql/servers";
+import SshSettingsDialog from "@/components/SshSettingsDialog";
 
 type ServerCardProps = {
   server: Server;
   onDelete: (server: Server) => void;
+  onUpdated: () => void;
 };
 
-export default function ServerCard({ server, onDelete }: ServerCardProps) {
+export default function ServerCard({ server, onDelete, onUpdated }: ServerCardProps) {
   const isConnected = server.status === "CONNECTED";
+  const [sshOpen, setSshOpen] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [sshResult, setSshResult] = useState<{ connected: boolean; message: string } | null>(null);
+
+  async function testSsh() {
+    setTesting(true);
+    setSshResult(null);
+    try {
+      setSshResult(await testServerSsh(server.id));
+    } catch (cause) {
+      setSshResult({ connected: false, message: cause instanceof Error ? cause.message : "SSH test failed." });
+    } finally {
+      setTesting(false);
+    }
+  }
 
   return (
     <Paper
@@ -17,11 +36,13 @@ export default function ServerCard({ server, onDelete }: ServerCardProps) {
       role="link"
       tabIndex={0}
       onClick={() => {
+        sessionStorage.setItem("zora.activeOracleRegistration", server.id);
         window.location.hash = "#/oracle";
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter") {
-          window.location.hash = "#/oracle";
+          sessionStorage.setItem("zora.activeOracleRegistration", server.id);
+        window.location.hash = "#/oracle";
         }
       }}
       sx={{
@@ -82,6 +103,24 @@ export default function ServerCard({ server, onDelete }: ServerCardProps) {
           Service: {server.serviceName}
         </Typography>
       )}
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, flexWrap: "wrap", mt: 1 }}>
+        <Chip size="small" variant="outlined" label={server.sshConfigured ? "SSH configured" : "SSH not configured"} />
+        <Button size="small" onKeyDown={(event) => event.stopPropagation()}
+          onClick={(event) => { event.stopPropagation(); setSshOpen(true); }}>
+          SSH settings
+        </Button>
+        {server.sshConfigured && (
+          <Button size="small" disabled={testing} onKeyDown={(event) => event.stopPropagation()}
+            onClick={(event) => { event.stopPropagation(); void testSsh(); }}>
+            {testing ? "Testing SSH…" : "Test SSH"}
+          </Button>
+        )}
+      </Box>
+      {sshResult && <Alert severity={sshResult.connected ? "success" : "error"} onClick={(event) => event.stopPropagation()}>
+        {sshResult.message}
+      </Alert>}
+      <SshSettingsDialog server={server} open={sshOpen} onClose={() => setSshOpen(false)}
+        onSaved={() => { setSshResult(null); onUpdated(); }} />
     </Paper>
   );
 }

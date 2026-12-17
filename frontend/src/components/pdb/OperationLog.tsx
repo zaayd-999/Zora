@@ -1,3 +1,4 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
 import {
   Alert,
   Box,
@@ -23,6 +24,7 @@ type Props = {
 };
 
 export function OperationLog({ refreshKey }: Props) {
+  const {target:{serverId}}=useOracleWorkspace();
   const [open, setOpen] = useState(false);
   const [entries, setEntries] = useState<OperationLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export function OperationLog({ refreshKey }: Props) {
     // setLoading in async callback avoids direct setState-in-effect lint warning
     const fetchLog = async () => {
       try {
-        const data = await getOperationLog(50);
+        const data = await getOperationLog(50,serverId);
         if (current) { setEntries(data); setError(null); setLoading(false); }
       } catch (e: unknown) {
         if (current) { setError(e instanceof Error ? e.message : 'Failed to load log.'); setLoading(false); }

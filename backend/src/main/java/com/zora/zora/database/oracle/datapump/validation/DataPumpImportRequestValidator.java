@@ -47,14 +47,6 @@ public class DataPumpImportRequestValidator
             return true;
         }
 
-        if (request.mode() == PumpMode.TRANSPORTABLE) {
-            return reject(
-                    context,
-                    "mode",
-                    "TRANSPORTABLE mode is not supported yet"
-            );
-        }
-
         boolean schemas = hasElements(request.schemas());
         boolean tables = hasElements(request.tables());
         boolean tablespaces = hasElements(request.tablespaces());
@@ -73,7 +65,7 @@ public class DataPumpImportRequestValidator
             case TABLESPACE ->
                     !schemas && !tables && tablespaces;
 
-            case TRANSPORTABLE -> false;
+            case TRANSPORTABLE -> !schemas && !tables && !tablespaces;
         };
 
         if (!valid) {

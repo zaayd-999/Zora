@@ -1,0 +1,5 @@
+type OracleContainerOption { name: String! openMode: String! }
+type OracleContainerCatalog { current: String! containers: [OracleContainerOption!]! }
+extend type Query {
+    oracleContainers(serverId: ID!): OracleContainerCatalog!
+}

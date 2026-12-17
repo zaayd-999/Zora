@@ -1,3 +1,4 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
 /**
  * Databases & PDBs page — Oracle 19c multitenant CDB + PDB management.
  *
@@ -53,6 +54,7 @@ type PendingAction = {
 
 export default function DatabasesPage() {
   const role = useRole();
+  const {target:{serverId}} = useOracleWorkspace();
 
   const {
     pdbs,
@@ -64,7 +66,7 @@ export default function DatabasesPage() {
     refetch,
     autoRefresh,
     setAutoRefresh,
-  } = usePdbs();
+  } = usePdbs(serverId);
 
   // Track in-flight jobs per PDB name
   const [runningJobs, setRunningJobs] = useState<Record<string, boolean>>({});
@@ -162,16 +164,16 @@ export default function DatabasesPage() {
       let job;
       switch (action.type) {
         case 'open':
-          job = await openPdb(pdb.name, action.mode);
+          job = await openPdb(pdb.name, action.mode, serverId);
           break;
         case 'close':
-          job = await closePdb(pdb.name, action.immediate);
+          job = await closePdb(pdb.name, action.immediate, serverId);
           break;
         case 'save_state':
-          job = await savePdbState(pdb.name);
+          job = await savePdbState(pdb.name, serverId);
           break;
         case 'drop':
-          job = await dropPdb(pdb.name, true);
+          job = await dropPdb(pdb.name, true, serverId);
           break;
         default:
           throw new Error('Unknown action');
@@ -195,7 +197,7 @@ export default function DatabasesPage() {
 
   // ── Create PDB confirm ──
   const handleCreateConfirm = useCallback(async (input: CreatePdbInput) => {
-    const job = await createPdb(input);
+    const job = await createPdb(input, serverId);
     trackJob(job.id);
     setLogRefreshKey((k) => k + 1);
   }, [trackJob]);

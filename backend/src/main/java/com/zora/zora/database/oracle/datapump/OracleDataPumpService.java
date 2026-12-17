@@ -31,6 +31,10 @@ public class OracleDataPumpService {
     public DataPumpJobReference startExport(
             DataPumpExportRequest request
     ) throws SQLException {
+        return startExport(request, false);
+    }
+
+    public DataPumpJobReference startExport(DataPumpExportRequest request, boolean fullTransportable) throws SQLException {
 
         validateRequest(request);
 
@@ -42,6 +46,13 @@ public class OracleDataPumpService {
         return databaseService.withConnection(connection -> {
 
             validateExportDatabase(connection, request);
+            if (fullTransportable && request.mode() != PumpMode.FULL) throw new IllegalArgumentException("Full transport requires FULL mode.");
+            boolean physical = fullTransportable || request.mode() == PumpMode.TRANSPORTABLE;
+            if (physical) {
+                if (request.parallel() != 1 || request.content() != PumpContent.ALL || request.reuseDumpFiles())
+                    throw new IllegalArgumentException("Transportable exports require ALL content, parallelism 1 and new dump files.");
+                validateReadOnlyTablespaces(connection, fullTransportable ? null : request.tablespaces());
+            }
 
             return executeNewJob(
                     connection,
@@ -81,7 +92,9 @@ public class OracleDataPumpService {
                                 request.content()
                         );
 
-                        setParameter(
+                        if (fullTransportable) setParameter(conn, handle, "TRANSPORTABLE", "ALWAYS");
+                        if (request.mode() == PumpMode.TRANSPORTABLE) setParameter(conn, handle, "TTS_FULL_CHECK", 1);
+                        if (request.mode() != PumpMode.TRANSPORTABLE) setParameter(
                                 conn,
                                 handle,
                                 "COMPRESSION",
@@ -109,6 +122,11 @@ public class OracleDataPumpService {
         DataPumpImportRequest request,
         boolean destructiveActionConfirmed
     ) throws SQLException {
+        return startImport(request, destructiveActionConfirmed, false, List.of());
+    }
+
+    public DataPumpJobReference startImport(DataPumpImportRequest request, boolean destructiveActionConfirmed,
+            boolean fullTransportable, List<String> datafiles) throws SQLException {
 
         validateRequest(request);
 
@@ -121,6 +139,14 @@ public class OracleDataPumpService {
                 request,
                 destructiveActionConfirmed
         );
+        boolean physical = fullTransportable || request.mode() == PumpMode.TRANSPORTABLE;
+        if (fullTransportable && request.mode() != PumpMode.FULL) throw new IllegalArgumentException("Full transport requires FULL mode.");
+        if (physical && (!destructiveActionConfirmed || datafiles == null || datafiles.isEmpty()
+                || request.parallel() != 1 || request.content() != PumpContent.ALL || request.tableExistsAction() != TableExistsAction.SKIP))
+            throw new IllegalArgumentException("Confirm copied datafiles, ALL content, parallelism 1 and SKIP for transportable import.");
+        if (!physical && datafiles != null && !datafiles.isEmpty()) throw new IllegalArgumentException("Datafiles are only valid for transportable imports.");
+        if (physical && (new HashSet<>(datafiles).size() != datafiles.size() || datafiles.stream().anyMatch(p -> p == null || p.isBlank() || p.length() > 1024 || p.chars().anyMatch(Character::isISOControl))))
+            throw new IllegalArgumentException("Supply distinct absolute destination datafile paths.");
 
         return databaseService.withConnection(connection -> {
 
@@ -153,7 +179,7 @@ public class OracleDataPumpService {
                                 request.logFile()
                         );
 
-                        configureObjectSelection(
+                        if (request.mode() != PumpMode.TRANSPORTABLE) configureObjectSelection(
                                 conn,
                                 handle,
                                 request.mode(),
@@ -169,7 +195,7 @@ public class OracleDataPumpService {
                         );
 
                         // FULL import into prepared tablespaces
-                        if (request.mode() == PumpMode.FULL) {
+                        if (request.mode() == PumpMode.FULL && !fullTransportable) {
 
                                 metadataFilter(
                                         conn,
@@ -180,13 +206,15 @@ public class OracleDataPumpService {
                                 );
                         }
 
+                        if (fullTransportable) setParameter(conn, handle, "TRANSPORTABLE", "ALWAYS");
+                        if (physical) for (String path : datafiles) setParameter(conn, handle, "TABLESPACE_DATAFILE", path);
                         configureRemaps(
                                 conn,
                                 handle,
                                 request
                         );
 
-                        setParameter(
+                        if (!physical) setParameter(
                                 conn,
                                 handle,
                                 "TABLE_EXISTS_ACTION",
@@ -919,11 +947,7 @@ public class OracleDataPumpService {
                     null
             );
 
-            case TRANSPORTABLE ->
-                    throw new UnsupportedOperationException(
-                            "TRANSPORTABLE mode "
-                                    + "is not supported yet"
-                    );
+            case TRANSPORTABLE -> metadataFilter(connection, handle, "TABLESPACE_EXPR", toInExpression(tablespaces), null);
         }
     }
 
@@ -1004,7 +1028,7 @@ public class OracleDataPumpService {
                         "REMAP_TABLE",
                         remap.source(),
                         remap.target(),
-                        null
+                        "TABLE"
                 );
             }
         }
@@ -1264,11 +1288,7 @@ public class OracleDataPumpService {
                     request.tablespaces()
             );
 
-            case TRANSPORTABLE ->
-                    throw new UnsupportedOperationException(
-                            "TRANSPORTABLE mode "
-                                    + "is not supported yet"
-                    );
+            case TRANSPORTABLE -> validateTablespaces(connection, request.tablespaces());
         }
     }
 
@@ -1300,6 +1320,22 @@ public class OracleDataPumpService {
                     connection,
                     targets
             );
+        }
+    }
+
+    private void validateReadOnlyTablespaces(Connection connection, List<String> selected) throws SQLException {
+        try (var statement = connection.prepareStatement("SELECT TABLESPACE_NAME, STATUS, CONTENTS FROM DBA_TABLESPACES");
+             var rows = statement.executeQuery()) {
+            Set<String> found = new HashSet<>();
+            while (rows.next()) {
+                String name = rows.getString(1);
+                boolean userSpace = "PERMANENT".equals(rows.getString(3)) && !Set.of("SYSTEM", "SYSAUX").contains(name);
+                if (selected == null ? userSpace : selected.contains(name)) {
+                    if (!userSpace || !"READ ONLY".equals(rows.getString(2))) throw new IllegalArgumentException("Tablespace " + name + " must be a user tablespace in READ ONLY mode.");
+                    found.add(name);
+                }
+            }
+            if (found.isEmpty() || (selected != null && !found.containsAll(selected))) throw new IllegalArgumentException("No eligible transportable tablespaces found.");
         }
     }
 

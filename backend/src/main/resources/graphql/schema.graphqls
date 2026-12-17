@@ -1,8 +1,21 @@
 type Query {
     message: String
     servers: [Server!]!
-    dashboard(serverId: ID!, range: String = "1h"): DashboardOverview!
-    tables(serverId: ID!): [SchemaTable!]!
+    dashboard(serverId: ID!, container: String, range: String = "1h"): DashboardOverview!
+    tables(serverId: ID!, container: String): [SchemaTable!]!
+    oraclePrincipals(serverId: ID!, container: String): [OraclePrincipal!]!
+}
+
+enum OraclePrincipalKind { USER ROLE }
+enum OraclePrincipalAction { LOCK UNLOCK RESET_PASSWORD GRANT_PRIVILEGE REVOKE_PRIVILEGE }
+type OraclePrincipal {
+    name: String!
+    kind: OraclePrincipalKind!
+    accountStatus: String
+    editable: Boolean!
+    roles: [String!]!
+    privileges: [String!]!
+    revocablePrivileges: [String!]!
 }
 
 type DashboardOverview {
@@ -71,6 +84,15 @@ input ServerInput {
     serviceName: String
     username: String
     password: String
+    ssh: SshInput
+}
+
+input SshInput {
+    host: String!
+    port: Int
+    username: String!
+    hostFingerprint: String!
+    privateKey: String!
 }
 
 type Server {
@@ -80,7 +102,13 @@ type Server {
     port: Int
     serviceName: String
     username: String
+    sshConfigured: Boolean!
     status: ServerStatus!
+}
+
+type SshConnectionTest {
+    connected: Boolean!
+    message: String!
 }
 
 enum ServerStatus {
@@ -92,8 +120,12 @@ type Mutation {
     addServer(input: ServerInput!): Server!
     removeServer(id: ID!): Boolean!
     updateServer(id: ID!, input: ServerInput!): Server!
-    createOracleTable(serverId: ID!, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
-    createOracleUser(serverId: ID!, username: String!, password: String!, adminPassword: String!, privileges: [String!]!): UserCreationResult!
+    configureServerSsh(id: ID!, input: SshInput!): Server!
+    removeServerSsh(id: ID!): Server!
+    testServerSsh(id: ID!): SshConnectionTest!
+    createOracleTable(serverId: ID!, container: String, tableName: String!, columns: [TableColumnInput!]!, adminPassword: String!): TableCreationResult!
+    createOracleUser(serverId: ID!, container: String, username: String!, password: String!, adminPassword: String!, privileges: [String!]!): UserCreationResult!
+    editOraclePrincipal(serverId: ID!, container: String, kind: OraclePrincipalKind!, name: String!, action: OraclePrincipalAction!, value: String, adminPassword: String!): Boolean!
 }
 
 
@@ -147,23 +179,23 @@ type OperationLogEntry {
 }
 
 extend type Query {
-    cdbInfo : CdbInfo
-    pdbs: [Pdb!]!
-    pdb(name: String!): Pdb
-    pdbDatafiles(name: String!): [Datafile!]!
-    pdbServices(name: String!): [Service!]!
-    pdbSessions(name: String!): [Session!]!
+    cdbInfo(serverId: ID!) : CdbInfo
+    pdbs(serverId: ID!): [Pdb!]!
+    pdb(serverId: ID!, name: String!): Pdb
+    pdbDatafiles(serverId: ID!, name: String!): [Datafile!]!
+    pdbServices(serverId: ID!, name: String!): [Service!]!
+    pdbSessions(serverId: ID!, name: String!): [Session!]!
     sqlPreview(action: PdbAction!, input: PdbActionInput!): SqlPreview!
     job(id: ID!): Job!
-    operationLog(limit: Int = 50): [OperationLogEntry!]!
+    operationLog(serverId: ID!, limit: Int = 50): [OperationLogEntry!]!
 }
 
 extend type Mutation {
-  openPdb(name: String!, mode: OpenMode!): Job!
-  closePdb(name: String!, immediate: Boolean = false): Job!
-  savePdbState(name: String!): Job!
-  createPdb(input: CreatePdbInput!): Job!
-  dropPdb(name: String!, includingDatafiles: Boolean!): Job!
+  openPdb(serverId: ID!, name: String!, mode: OpenMode!): Job!
+  closePdb(serverId: ID!, name: String!, immediate: Boolean = false): Job!
+  savePdbState(serverId: ID!, name: String!): Job!
+  createPdb(serverId: ID!, input: CreatePdbInput!): Job!
+  dropPdb(serverId: ID!, name: String!, includingDatafiles: Boolean!): Job!
 }
 
 type Pdb {
@@ -231,9 +263,9 @@ input CreatePdbInput {
 # ==================== DataPump Types ====================
 
 type DataPumpDirectory {
-    directoryName: String!
-    directoryPath: String!
-    owner: String!
+    directoryName: String
+    directoryPath: String
+    owner: String
 }
 
 type DataPumpJob {

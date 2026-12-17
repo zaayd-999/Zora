@@ -20,6 +20,10 @@ Verify that `servers_oracle` has `user_id`, `oracle_username`, and `password_enc
 
 Before starting this merged backend, apply `backend/src/main/resources/db/migration/V7__friend_auth_devices_and_recovery.sql` to a reviewed backup or staging database, then to the target database. It adds `devices`, `user_verification_codes`, and `user_sessions.device_id`; it does not delete existing users, roles, or sessions. Verify the new tables and column exist before deploying. The backend startup check will reject a database still at V6. Existing users must sign in again to receive the new device-bound cookies. Serve the application over HTTPS outside localhost so secure cookies work.
 
+### Optional SSH access for Oracle servers (V8)
+
+After verifying a restorable backup, apply `backend/src/main/resources/db/migration/V8__oracle_server_ssh.sql` in the Supabase SQL editor before starting the updated backend. Existing rows are preserved and their SSH settings remain empty. Verify `servers_oracle` now has `ssh_host`, `ssh_port`, `ssh_username`, `ssh_host_fingerprint`, and `ssh_private_key_encrypted`. Keep the configured `ZORA_SERVER_CREDENTIAL_KEY` stable because it encrypts the SSH private keys. The SSH connection test requires an SSH service on the target host, a valid operating system user and key, and a fingerprint checked on that host. RMAN execution is a separate later step.
+
 
 ### V2 — roles and recovery purpose
 

@@ -11,6 +11,10 @@ public record ServerInput(
         Integer port,
         String serviceName,
         String username,
-        String password
+        String password,
+        SshInput ssh
 ) {
+    public ServerInput(String name, String host, Integer port, String serviceName, String username, String password) {
+        this(name, host, port, serviceName, username, password, null);
+    }
 }

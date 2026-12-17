@@ -1,3 +1,8 @@
+import { useEffect, useState } from 'react';
+import { listServers, type Server } from '@/graphql/servers';
+import { type OracleTarget, targetKey } from '@/graphql/containers';
+import OracleTargetSelect from '@/components/OracleTargetSelect';
+import { OracleWorkspaceContext } from '@/components/OracleWorkspaceContext';
 import {
   Alert,
   Box,
@@ -30,7 +35,7 @@ import {
 import ZoraIcon from '@/components/ZoraIcon';
 import AdministrationPage from '@/pages/AdministrationPage';
 import DatabasesPage from '@/pages/DatabasesPage';
-import DataPumpPage from '@/pages/DataPumpPage';
+import DataPumpPage from '@/pages/MigrationWorkspace';
 import DashboardPage from './oracle/DashboardPage';
 import TablesPage from './oracle/TablesPage';
 
@@ -158,6 +163,17 @@ export default function OraclePage({
   view?: string;
   onLogout: () => void;
 }) {
+  const [servers,setServers]=useState<Server[]>([]);
+  const [target,setTarget]=useState<OracleTarget>(()=>({serverId:sessionStorage.getItem('zora.activeOracleRegistration')??'',container:''}));
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState<string|null>(null);
+  useEffect(()=>{
+    let current=true;
+    listServers().then(items=>{if(current){setServers(items);setTarget(t=>items.some(s=>s.id===t.serverId)?t:{serverId:items[0]?.id??'',container:''});}})
+      .catch(e=>{if(current)setError(e instanceof Error?e.message:'Could not load servers.');})
+      .finally(()=>{if(current)setLoading(false);});
+    return ()=>{current=false;};
+  },[]);
   const activeView = view ?? (sqlEditor ? 'sql' : tables ? 'tables' : 'overview');
 
   return (
@@ -300,7 +316,22 @@ export default function OraclePage({
             Sign out
           </Button>
         </Box>
-        {activeView === 'tables' ? (
+        <Box sx={{flex:1,minWidth:0}}>
+          <OracleWorkspaceContext.Provider value={{target,servers,loading,error}}>
+            {activeView!=='datapump'&&<Paper variant="outlined" sx={{mx:{xs:2,md:3},mt:2,p:2,borderColor:'#e8e5df',borderRadius:2}}>
+              <Typography sx={{fontWeight:600,mb:1}}>Active Oracle connection</Typography>
+              {error&&<Alert severity="error">{error}</Alert>}
+              <Box sx={{maxWidth:520}}><OracleTargetSelect label="Active" servers={servers} value={target} onChange={value=>{setTarget(value);sessionStorage.setItem('zora.activeOracleRegistration',value.serverId);}}/></Box>
+              {target.container&&<Typography color="text.secondary" sx={{fontSize:12,mt:1}}>Container: {target.container}</Typography>}
+            </Paper>}
+            <Box key={targetKey(target)} sx={{minWidth:0}}>
+        {activeView!=='datapump'&&!targetKey(target) ? (
+          <Alert severity="info" sx={{m:3}}>Select an Oracle server and container before using this workspace.</Alert>
+        ) : activeView==='databases'&&target.container!=='CDB$ROOT' ? (
+          <Alert severity="info" sx={{m:3}}>Select CDB$ROOT on a root registration to administer PDBs.</Alert>
+        ) : ['tables','users','settings'].includes(activeView)&&target.container==='CDB$ROOT' ? (
+          <Alert severity="info" sx={{m:3}}>Select an application PDB to manage local tables, users and roles.</Alert>
+        ) : activeView === 'tables' ? (
           <TablesPage />
         ) : activeView === 'sql' ? (
           <SqlEditorPage />
@@ -319,6 +350,9 @@ export default function OraclePage({
             title={navigationGroups.flatMap((group) => group.items).find((item) => item.activeView === activeView)?.label ?? 'Dashboard'}
           />
         )}
+            </Box>
+          </OracleWorkspaceContext.Provider>
+        </Box>
       </Box>
     </>
   );

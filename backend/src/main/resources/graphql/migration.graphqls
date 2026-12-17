@@ -1,0 +1,52 @@
+enum MigrationOperation { EXPORT IMPORT }
+enum MigrationMode { FULL SCHEMA TABLE TABLESPACE TRANSPORTABLE }
+enum MigrationContent { ALL DATA_ONLY METADATA_ONLY }
+enum MigrationCompression { NONE ALL DATA_ONLY METADATA_ONLY }
+enum MigrationTableAction { SKIP APPEND TRUNCATE REPLACE }
+input MigrationRemap { source: String! target: String! }
+input MigrationTableRemap { schema: String! source: String! target: String! }
+input MigrationInput {
+    serverId: ID!
+    container: String
+    operation: MigrationOperation!
+    mode: MigrationMode!
+    jobName: String!
+    directory: String!
+    dumpFiles: [String!]!
+    logFile: String!
+    schemas: [String!]
+    tables: [String!]
+    tablespaces: [String!]
+    parallel: Int
+    content: MigrationContent
+    compression: MigrationCompression
+    tableExistsAction: MigrationTableAction
+    schemaRemaps: [MigrationRemap!]
+    tablespaceRemaps: [MigrationRemap!]
+    tableRemaps: [MigrationTableRemap!]
+    fullTransportable: Boolean
+    datafiles: [String!]
+}
+input MigrationCloneInput { serverId: ID! source: String! target: String! sourcePath: String targetPath: String openAfterCreate: Boolean }
+type MigrationJob { jobName: String! ownerName: String! operation: String! mode: String! state: String! degree: Int }
+type MigrationDatafile { tablespace: String! path: String! status: String! bytes: String! }
+type MigrationInventory { container: String! directories: [DataPumpDirectory!]! datafiles: [MigrationDatafile!]! jobs: [MigrationJob!]! }
+type MigrationSchemaReport { schema: String! tables: Int! views: Int! procedures: Int! invalidObjects: [String!]! privileges: [String!]! }
+input MigrationTransferInput { sourceServerId: ID! targetServerId: ID! sourceDirectory: String sourceFile: String! targetDirectory: String! sourceContainer: String targetContainer: String }
+type MigrationTransfer { id: ID! state: String! sourcePath: String! targetPath: String! checksum: String message: String! }
+extend type Query {
+    migrationInventory(serverId: ID!, container: String): MigrationInventory!
+    migrationPreview(input: MigrationInput!): String!
+    migrationClonePreview(input: MigrationCloneInput!): String!
+    migrationVerify(serverId: ID!, container: String, schema: String!): MigrationSchemaReport!
+    migrationTransfer(id: ID!): MigrationTransfer!
+}
+extend type Mutation {
+    startMigration(input: MigrationInput!, confirmed: Boolean!): MigrationJob!
+    migrationJobAction(serverId: ID!, container: String, jobOwner: String!, name: String!, restart: Boolean!): Boolean!
+    migrationDirectory(serverId: ID!, container: String, name: String!, path: String, drop: Boolean!): Boolean!
+    migrationClonePdb(input: MigrationCloneInput!, confirmed: Boolean!): String!
+    migrationRecompile(serverId: ID!, container: String, schema: String!, confirmed: Boolean!): MigrationSchemaReport!
+    migrationTablespaceState(serverId: ID!, container: String, name: String!, readOnly: Boolean!, confirmed: Boolean!): Boolean!
+    startMigrationTransfer(input: MigrationTransferInput!, confirmed: Boolean!): MigrationTransfer!
+}

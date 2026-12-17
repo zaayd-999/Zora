@@ -115,6 +115,42 @@ class JwtGraphQlInterceptorTests {
         verify(chain, never()).next(refreshRequest);
     }
 
+    @Test
+    void principalEditsRequireAdministratorRole() {
+        JwtService jwtService = mock(JwtService.class);
+        Claims claims = mock(Claims.class);
+        when(jwtService.parseToken("signed-token")).thenReturn(claims);
+        when(claims.get("type", String.class)).thenReturn("access");
+        when(claims.getSubject()).thenReturn("365c892e-08c9-4ad9-990f-d365ef14d525");
+        when(claims.get("role", String.class)).thenReturn("viewer");
+        JwtGraphQlInterceptor interceptor = new JwtGraphQlInterceptor(jwtService);
+        WebGraphQlInterceptor.Chain chain = mock(WebGraphQlInterceptor.Chain.class);
+        WebGraphQlRequest edit = request("mutation { editOraclePrincipal(serverId: \"1\", kind: USER, name: \"APP\", action: LOCK, adminPassword: \"test\") }", null, "Bearer signed-token");
+        assertFalse(interceptor.intercept(edit, chain).block().getErrors().isEmpty());
+        verify(chain, never()).next(edit);
+        when(claims.get("role", String.class)).thenReturn("admin");
+        when(chain.next(edit)).thenReturn(Mono.empty());
+        interceptor.intercept(edit, chain).block();
+        verify(chain).next(edit);
+    }
+
+    @Test
+    void migrationMutationsRequireAdministratorRole() {
+        JwtService jwtService = mock(JwtService.class);
+        Claims claims = mock(Claims.class);
+        when(jwtService.parseToken("signed-token")).thenReturn(claims);
+        when(claims.get("type", String.class)).thenReturn("access");
+        when(claims.getSubject()).thenReturn("365c892e-08c9-4ad9-990f-d365ef14d525");
+        when(claims.get("role", String.class)).thenReturn("viewer");
+        JwtGraphQlInterceptor interceptor = new JwtGraphQlInterceptor(jwtService);
+        WebGraphQlInterceptor.Chain chain = mock(WebGraphQlInterceptor.Chain.class);
+        for (String field : java.util.List.of("startMigration", "migrationJobAction", "migrationDirectory", "migrationClonePdb", "migrationRecompile", "migrationTablespaceState", "startMigrationTransfer")) {
+            WebGraphQlRequest mutation = request("mutation { " + field + " }", null, "Bearer signed-token");
+            assertFalse(interceptor.intercept(mutation, chain).block().getErrors().isEmpty());
+            verify(chain, never()).next(mutation);
+        }
+    }
+
     private static WebGraphQlRequest request(String document, String operationName, String authorization) {
         WebGraphQlRequest request = mock(WebGraphQlRequest.class);
         HttpHeaders headers = new HttpHeaders();

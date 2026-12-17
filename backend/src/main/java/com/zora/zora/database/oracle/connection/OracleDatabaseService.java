@@ -26,6 +26,12 @@ public class OracleDatabaseService
 
     private Connection connection;
 
+    /** Request-scoped adapter around an already authorized JDBC connection. */
+    public OracleDatabaseService(Connection connection) {
+        this.host = null; this.port = 0; this.serviceName = null; this.username = null; this.password = null;
+        this.connection = Objects.requireNonNull(connection);
+    }
+
     public OracleDatabaseService(
             String host,
             int port,
@@ -45,6 +51,7 @@ public class OracleDatabaseService
             if (connection != null && !connection.isClosed()) {
                 return;
             }
+            if (host == null) throw new SQLException("Request-scoped Oracle connection is closed");
 
             String url = "jdbc:oracle:thin:@//"
                     + host + ":" + port + "/" + serviceName;

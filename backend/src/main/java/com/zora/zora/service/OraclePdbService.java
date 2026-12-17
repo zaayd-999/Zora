@@ -43,14 +43,14 @@ public class OraclePdbService {
 
     private final OracleConnectionManager connectionManager;
     private final ConcurrentHashMap<String, PdbJob> jobs = new ConcurrentHashMap<>();
-    private final ConcurrentHashMap<UUID, CopyOnWriteArrayList<PdbOperationLogEntry>> logs = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, CopyOnWriteArrayList<PdbOperationLogEntry>> logs = new ConcurrentHashMap<>();
 
     @Autowired
     public OraclePdbService(OracleConnectionManager connectionManager) {
         this.connectionManager = connectionManager;
     }
 
-    public CdbInfo getCdbInfo(UUID owner) throws SQLException {
+    public CdbInfo getCdbInfo(UUID owner, String serverId) throws SQLException {
         String sql = """
                 SELECT d.name,
                        d.cdb,
@@ -67,7 +67,7 @@ public class OraclePdbService {
                 FROM v$database d
                 CROSS JOIN v$instance i
                 """;
-        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openRoot(owner, serverId, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             try (ResultSet result = statement.executeQuery(sql)) {
@@ -94,7 +94,7 @@ public class OraclePdbService {
         }
     }
 
-    public List<Pdb> getPdbs(UUID owner) throws SQLException {
+    public List<Pdb> getPdbs(UUID owner, String serverId) throws SQLException {
         String sql = """
                 SELECT p.name,
                        p.con_id,
@@ -115,7 +115,7 @@ public class OraclePdbService {
                 ORDER BY p.con_id
                 """;
         List<Pdb> pdbs = new ArrayList<>();
-        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openRoot(owner, serverId, QUERY_TIMEOUT_SECONDS);
              Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             try (ResultSet result = statement.executeQuery(sql)) {
@@ -143,15 +143,15 @@ public class OraclePdbService {
         return List.copyOf(pdbs);
     }
 
-    public Pdb getPdb(UUID owner, String name) throws SQLException {
+    public Pdb getPdb(UUID owner, String serverId, String name) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
-        return getPdbs(owner).stream()
+        return getPdbs(owner, serverId).stream()
                 .filter(pdb -> pdb.name().equalsIgnoreCase(safeName))
                 .findFirst()
                 .orElse(null);
     }
 
-    public List<PdbDatafile> getPdbDatafiles(UUID owner, String name) throws SQLException {
+    public List<PdbDatafile> getPdbDatafiles(UUID owner, String serverId, String name) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT files.file_name,
@@ -170,7 +170,7 @@ public class OraclePdbService {
                 ORDER BY files.tablespace_name, files.file_name
                 """;
         List<PdbDatafile> files = new ArrayList<>();
-        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openRoot(owner, serverId, QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -189,7 +189,7 @@ public class OraclePdbService {
         return List.copyOf(files);
     }
 
-    public List<PdbServiceInfo> getPdbServices(UUID owner, String name) throws SQLException {
+    public List<PdbServiceInfo> getPdbServices(UUID owner, String serverId, String name) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT name, network_name
@@ -198,7 +198,7 @@ public class OraclePdbService {
                 ORDER BY name
                 """;
         List<PdbServiceInfo> services = new ArrayList<>();
-        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openRoot(owner, serverId, QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -215,7 +215,7 @@ public class OraclePdbService {
         return List.copyOf(services);
     }
 
-    public List<PdbSession> getPdbSessions(UUID owner, String name) throws SQLException {
+    public List<PdbSession> getPdbSessions(UUID owner, String serverId, String name) throws SQLException {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = """
                 SELECT sid, serial#, username, status, program, logon_time
@@ -225,7 +225,7 @@ public class OraclePdbService {
                 ORDER BY logon_time DESC
                 """;
         List<PdbSession> sessions = new ArrayList<>();
-        try (Connection connection = connectionManager.openConnection(owner, QUERY_TIMEOUT_SECONDS);
+        try (Connection connection = connectionManager.openRoot(owner, serverId, QUERY_TIMEOUT_SECONDS);
              PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
             statement.setString(1, safeName);
@@ -280,33 +280,33 @@ public class OraclePdbService {
         });
     }
 
-    public PdbJob openPdb(UUID owner, String name, String mode) {
+    public PdbJob openPdb(UUID owner, String serverId, String name, String mode) {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = switch (mode == null ? "" : mode.toUpperCase(Locale.ROOT)) {
             case "READ_WRITE" -> "ALTER PLUGGABLE DATABASE " + safeName + " OPEN READ WRITE";
             case "READ_ONLY" -> "ALTER PLUGGABLE DATABASE " + safeName + " OPEN READ ONLY";
             default -> throw new IllegalArgumentException("PDB open mode must be READ_WRITE or READ_ONLY.");
         };
-        return runOperation(owner, "OPEN", safeName, sql);
+        return runOperation(owner, serverId, "OPEN", safeName, sql);
     }
 
-    public PdbJob closePdb(UUID owner, String name, boolean immediate) {
+    public PdbJob closePdb(UUID owner, String serverId, String name, boolean immediate) {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = "ALTER PLUGGABLE DATABASE " + safeName
                 + (immediate ? " CLOSE IMMEDIATE" : " CLOSE");
-        return runOperation(owner, "CLOSE", safeName, sql);
+        return runOperation(owner, serverId, "CLOSE", safeName, sql);
     }
 
-    public PdbJob savePdbState(UUID owner, String name) {
+    public PdbJob savePdbState(UUID owner, String serverId, String name) {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
-        return runOperation(owner,
+        return runOperation(owner, serverId,
                 "SAVE_STATE",
                 safeName,
                 "ALTER PLUGGABLE DATABASE " + safeName + " SAVE STATE"
         );
     }
 
-    public PdbJob createPdb(UUID owner, CreatePdbInput input) {
+    public PdbJob createPdb(UUID owner, String serverId, CreatePdbInput input) {
         if (input == null) {
             throw new IllegalArgumentException("PDB creation details are required.");
         }
@@ -321,16 +321,16 @@ public class OraclePdbService {
                 + " ADMIN USER " + adminUser
                 + " IDENTIFIED BY \"" + password.replace("\"", "\"\"") + "\""
                 + storage;
-        return runOperation(owner, "CREATE", name, createSql, Boolean.TRUE.equals(input.openAfterCreate())
+        return runOperation(owner, serverId, "CREATE", name, createSql, Boolean.TRUE.equals(input.openAfterCreate())
                 ? "ALTER PLUGGABLE DATABASE " + name + " OPEN READ WRITE"
                 : null);
     }
 
-    public PdbJob dropPdb(UUID owner, String name, boolean includingDatafiles) {
+    public PdbJob dropPdb(UUID owner, String serverId, String name, boolean includingDatafiles) {
         String safeName = OracleValidationUtil.validateIdentifier(name, "PDB name");
         String sql = "DROP PLUGGABLE DATABASE " + safeName
                 + (includingDatafiles ? " INCLUDING DATAFILES" : "");
-        return runOperation(owner, "DROP", safeName, sql);
+        return runOperation(owner, serverId, "DROP", safeName, sql);
     }
 
     public PdbJob getJob(UUID owner, String id) {
@@ -341,22 +341,23 @@ public class OraclePdbService {
         return job;
     }
 
-    public List<PdbOperationLogEntry> getOperationLog(UUID owner, int limit) {
+    public List<PdbOperationLogEntry> getOperationLog(UUID owner, String serverId, int limit) {
         if (limit < 1 || limit > 500) {
             throw new IllegalArgumentException("Operation log limit must be between 1 and 500.");
         }
-        return logs.getOrDefault(owner, new CopyOnWriteArrayList<>()).stream()
+        return logs.getOrDefault(owner + "/" + serverId, new CopyOnWriteArrayList<>()).stream()
                 .sorted(Comparator.comparing(PdbOperationLogEntry::timestamp).reversed())
                 .limit(limit)
                 .toList();
     }
 
-    private PdbJob runOperation(UUID owner, String action, String target, String... statements) {
+    private PdbJob runOperation(UUID owner, String serverId, String action, String target, String... statements) {
+        if (serverId == null || serverId.isBlank()) throw new IllegalArgumentException("Select a CDB root registration explicitly.");
         String id = UUID.randomUUID().toString();
         OracleConnectionManager.RegisteredConnection registered = null;
         try {
-            registered = connectionManager.requireConnection(owner, null);
-            try (Connection connection = connectionManager.openConnection(registered, QUERY_TIMEOUT_SECONDS);
+            registered = connectionManager.requireConnection(owner, serverId);
+            try (Connection connection = connectionManager.openConnection(registered, QUERY_TIMEOUT_SECONDS, "CDB$ROOT");
                  Statement statement = connection.createStatement()) {
                 statement.setQueryTimeout(QUERY_TIMEOUT_SECONDS);
                 for (String sql : statements) {
@@ -367,7 +368,7 @@ public class OraclePdbService {
             }
             PdbJob job = new PdbJob(id, "DONE", action + " completed for " + target + ".", null, null);
             jobs.put(owner + "/" + id, job);
-            appendOperation(owner, registered, action, target, "SUCCESS", null);
+            appendOperation(owner, serverId, registered, action, target, "SUCCESS", null);
             return job;
         } catch (SQLException | IllegalArgumentException exception) {
             String message = exception.getMessage() == null
@@ -377,13 +378,13 @@ public class OraclePdbService {
             String errorCode = matcher.find() ? matcher.group() : null;
             PdbJob job = new PdbJob(id, "FAILED", message, errorCode, message);
             jobs.put(owner + "/" + id, job);
-            appendOperation(owner, registered, action, target, "FAILED", errorCode);
+            appendOperation(owner, serverId, registered, action, target, "FAILED", errorCode);
             return job;
         }
     }
 
     private void appendOperation(
-            UUID owner,
+            UUID owner, String serverId,
             OracleConnectionManager.RegisteredConnection registered,
             String action,
             String target,
@@ -393,7 +394,7 @@ public class OraclePdbService {
         String username = registered == null || registered.username() == null
                 ? "unknown"
                 : registered.username();
-        var operationLog = logs.computeIfAbsent(owner, ignored -> new CopyOnWriteArrayList<>());
+        var operationLog = logs.computeIfAbsent(owner + "/" + serverId, ignored -> new CopyOnWriteArrayList<>());
         operationLog.add(new PdbOperationLogEntry(
                 UUID.randomUUID().toString(),
                 Instant.now().toString(),

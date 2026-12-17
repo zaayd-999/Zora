@@ -1,3 +1,5 @@
+import { useOracleWorkspace } from '@/components/OracleWorkspaceContext';
+import { targetKey } from '@/graphql/containers';
 import {
   Alert,
   Box,
@@ -15,10 +17,10 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Database, KeyRound, Plus, ShieldCheck, UserPlus, Users } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { Database, KeyRound, Plus, ShieldCheck, UserPlus } from "lucide-react";
+import { useState, type FormEvent } from "react";
 import { createOracleTable, createOracleUser } from "@/graphql/administration";
-import { listServers, type Server } from "@/graphql/servers";
+import OraclePrincipalDirectory from "@/components/OraclePrincipalDirectory";
 
 type Tab = "table" | "user";
 type Column = { name: string; dataType: string };
@@ -35,36 +37,12 @@ const isOracleIdentifier = (value: string) => /^[A-Za-z][A-Za-z0-9_]{0,29}$/.tes
 
 export default function AdministrationPage({ initialTab = "table" }: { initialTab?: Tab }) {
   const [tab, setTab] = useState<Tab>(initialTab);
-  const [servers, setServers] = useState<Server[]>([]);
-  const [serverId, setServerId] = useState("");
+  const {servers,target,loading:loadingServers,error:serverError}=useOracleWorkspace();
+  const serverId=targetKey(target);
   const [adminPassword, setAdminPassword] = useState("");
-  const [loadingServers, setLoadingServers] = useState(true);
-  const [serverError, setServerError] = useState<string | null>(null);
+  const [directoryRevision, setDirectoryRevision] = useState(0);
 
-  useEffect(() => {
-    let current = true;
-    listServers()
-      .then((items) => {
-        if (!current) return;
-        setServers(items);
-        setServerId((selected) =>
-          items.some((server) => server.id === selected) ? selected : items[0]?.id ?? "",
-        );
-      })
-      .catch((error: unknown) => {
-        if (current) {
-          setServerError(error instanceof Error ? error.message : "Could not load Oracle servers.");
-        }
-      })
-      .finally(() => {
-        if (current) setLoadingServers(false);
-      });
-    return () => {
-      current = false;
-    };
-  }, []);
-
-  const selectedServer = servers.find((server) => server.id === serverId);
+  const selectedServer = servers.find((server) => server.id === target.serverId);
 
   if (initialTab === "user") {
     return (
@@ -134,24 +112,7 @@ export default function AdministrationPage({ initialTab = "table" }: { initialTa
                 mt: 2.5,
               }}
             >
-              <TextField
-                select
-                fullWidth
-                label="Oracle server"
-                value={serverId}
-                onChange={(event) => {
-                  setServerId(event.target.value);
-                  setAdminPassword("");
-                }}
-                disabled={loadingServers || servers.length === 0}
-                helperText="Select the database that will own this account."
-              >
-                {servers.map((server) => (
-                  <MenuItem key={server.id} value={server.id}>
-                    {server.name} — {server.host}:{server.port ?? 1521}
-                  </MenuItem>
-                ))}
-              </TextField>
+              <TextField fullWidth label="Oracle container" value={target.container} slotProps={{input:{readOnly:true}}}/>
               <TextField
                 fullWidth
                 type="password"
@@ -183,6 +144,7 @@ export default function AdministrationPage({ initialTab = "table" }: { initialTa
                 serverId={serverId}
                 adminPassword={adminPassword}
                 serverName={selectedServer?.name ?? ""}
+                onCreated={() => setDirectoryRevision((value) => value + 1)}
                 compact
               />
             </Paper>
@@ -224,30 +186,7 @@ export default function AdministrationPage({ initialTab = "table" }: { initialTa
             </Paper>
           </Box>
 
-          <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, mt: 2.5, borderColor: "#e8e5df", borderRadius: 2 }}>
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: { xs: "column", sm: "row" },
-                alignItems: { xs: "flex-start", sm: "center" },
-                justifyContent: "space-between",
-                gap: 1.25,
-                mb: 1.5,
-              }}
-            >
-              <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <Users size={18} color="#62656c" />
-                <Typography component="h2" sx={{ fontSize: 16, fontWeight: 700 }}>
-                  Existing users &amp; roles
-                </Typography>
-              </Box>
-              <Chip size="small" label="Directory unavailable" variant="outlined" />
-            </Box>
-            <Divider sx={{ mb: 1.5 }} />
-            <Typography color="text.secondary" sx={{ fontSize: 13, lineHeight: 1.6 }}>
-              The current backend supports creating users, but does not yet expose existing user and role listings or editing.
-            </Typography>
-          </Paper>
+          <OraclePrincipalDirectory key={`${serverId}:${directoryRevision}`} serverId={serverId} revision={directoryRevision} />
         </Box>
       </Box>
     );
@@ -267,24 +206,7 @@ export default function AdministrationPage({ initialTab = "table" }: { initialTa
 
       <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, borderRadius: 2 }}>
         {serverError && <Alert severity="error" sx={{ mb: 2 }}>{serverError}</Alert>}
-        <TextField
-          select
-          fullWidth
-          label="Oracle server"
-          value={serverId}
-          onChange={(event) => {
-            setServerId(event.target.value);
-            setAdminPassword("");
-          }}
-          disabled={loadingServers || servers.length === 0}
-          sx={{ mb: 3 }}
-        >
-          {servers.map((server) => (
-            <MenuItem key={server.id} value={server.id}>
-              {server.name} — {server.host}:{server.port ?? 1521}
-            </MenuItem>
-          ))}
-        </TextField>
+        <TextField fullWidth label="Oracle container" value={target.container} slotProps={{input:{readOnly:true}}}/>
         <TextField
           fullWidth
           type="password"
@@ -465,11 +387,13 @@ function CreateUserForm({
   adminPassword,
   serverName,
   compact = false,
+  onCreated,
 }: {
   serverId: string;
   adminPassword: string;
   serverName: string;
   compact?: boolean;
+  onCreated?: () => void;
 }) {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -480,7 +404,7 @@ function CreateUserForm({
   const [success, setSuccess] = useState<string | null>(null);
   const [successSeverity, setSuccessSeverity] = useState<"success" | "warning">("success");
   const usernameValid = isOracleIdentifier(username);
-  const passwordValid = password.length >= 4 ;
+  const passwordValid = password.length >= 12 && !/[\u0000-\u001f\u007f-\u009f]/.test(password);
   const valid = Boolean(serverId && adminPassword) && usernameValid && passwordValid && password === confirmPassword;
 
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -499,6 +423,7 @@ function CreateUserForm({
       setPassword("");
       setConfirmPassword("");
       setPrivileges([]);
+      onCreated?.();
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "User creation failed.");
     } finally {
@@ -539,7 +464,7 @@ function CreateUserForm({
           value={password}
           onChange={(event) => setPassword(event.target.value)}
           error={password.length > 0 && !passwordValid}
-          helperText="Use at least 4 characters and avoid control characters."
+          helperText="Use at least 12 characters and avoid control characters."
           autoComplete="new-password"
         />
         <TextField

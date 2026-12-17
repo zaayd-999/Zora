@@ -102,6 +102,7 @@ export default function ServersPage({ onLogout }: { onLogout: () => void }) {
             onAddServer={openAddServer}
             onDeleteServer={(server) => void handleDeleteServer(server)}
             onRetry={() => void refreshServers()}
+            onUpdated={() => void refreshServers()}
             searchValue={searchValue}
           />
         </Box>

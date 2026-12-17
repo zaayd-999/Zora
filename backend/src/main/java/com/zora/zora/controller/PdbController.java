@@ -30,33 +30,33 @@ public class PdbController {
     }
 
     @QueryMapping
-    public CdbInfo cdbInfo(GraphQLContext context) throws SQLException {
-        return pdbService.getCdbInfo(RegistrationOwner.from(context));
+    public CdbInfo cdbInfo(@Argument String serverId, GraphQLContext context) throws SQLException {
+        return pdbService.getCdbInfo(RegistrationOwner.from(context), serverId);
     }
 
     @QueryMapping
-    public List<Pdb> pdbs(GraphQLContext context) throws SQLException {
-        return pdbService.getPdbs(RegistrationOwner.from(context));
+    public List<Pdb> pdbs(@Argument String serverId, GraphQLContext context) throws SQLException {
+        return pdbService.getPdbs(RegistrationOwner.from(context), serverId);
     }
 
     @QueryMapping
-    public Pdb pdb(@Argument String name, GraphQLContext context) throws SQLException {
-        return pdbService.getPdb(RegistrationOwner.from(context), name);
+    public Pdb pdb(@Argument String serverId, @Argument String name, GraphQLContext context) throws SQLException {
+        return pdbService.getPdb(RegistrationOwner.from(context), serverId, name);
     }
 
     @QueryMapping
-    public List<PdbDatafile> pdbDatafiles(@Argument String name, GraphQLContext context) throws SQLException {
-        return pdbService.getPdbDatafiles(RegistrationOwner.from(context), name);
+    public List<PdbDatafile> pdbDatafiles(@Argument String serverId, @Argument String name, GraphQLContext context) throws SQLException {
+        return pdbService.getPdbDatafiles(RegistrationOwner.from(context), serverId, name);
     }
 
     @QueryMapping
-    public List<PdbServiceInfo> pdbServices(@Argument String name, GraphQLContext context) throws SQLException {
-        return pdbService.getPdbServices(RegistrationOwner.from(context), name);
+    public List<PdbServiceInfo> pdbServices(@Argument String serverId, @Argument String name, GraphQLContext context) throws SQLException {
+        return pdbService.getPdbServices(RegistrationOwner.from(context), serverId, name);
     }
 
     @QueryMapping
-    public List<PdbSession> pdbSessions(@Argument String name, GraphQLContext context) throws SQLException {
-        return pdbService.getPdbSessions(RegistrationOwner.from(context), name);
+    public List<PdbSession> pdbSessions(@Argument String serverId, @Argument String name, GraphQLContext context) throws SQLException {
+        return pdbService.getPdbSessions(RegistrationOwner.from(context), serverId, name);
     }
 
     @QueryMapping
@@ -70,32 +70,32 @@ public class PdbController {
     }
 
     @QueryMapping
-    public List<PdbOperationLogEntry> operationLog(@Argument Integer limit, GraphQLContext context) {
-        return pdbService.getOperationLog(RegistrationOwner.from(context), limit == null ? 50 : limit);
+    public List<PdbOperationLogEntry> operationLog(@Argument String serverId, @Argument Integer limit, GraphQLContext context) {
+        return pdbService.getOperationLog(RegistrationOwner.from(context), serverId, limit == null ? 50 : limit);
     }
 
     @MutationMapping
-    public PdbJob openPdb(@Argument String name, @Argument String mode, GraphQLContext context) {
-        return pdbService.openPdb(RegistrationOwner.from(context), name, mode);
+    public PdbJob openPdb(@Argument String serverId, @Argument String name, @Argument String mode, GraphQLContext context) {
+        return pdbService.openPdb(RegistrationOwner.from(context), serverId, name, mode);
     }
 
     @MutationMapping
-    public PdbJob closePdb(@Argument String name, @Argument Boolean immediate, GraphQLContext context) {
-        return pdbService.closePdb(RegistrationOwner.from(context), name, Boolean.TRUE.equals(immediate));
+    public PdbJob closePdb(@Argument String serverId, @Argument String name, @Argument Boolean immediate, GraphQLContext context) {
+        return pdbService.closePdb(RegistrationOwner.from(context), serverId, name, Boolean.TRUE.equals(immediate));
     }
 
     @MutationMapping
-    public PdbJob savePdbState(@Argument String name, GraphQLContext context) {
-        return pdbService.savePdbState(RegistrationOwner.from(context), name);
+    public PdbJob savePdbState(@Argument String serverId, @Argument String name, GraphQLContext context) {
+        return pdbService.savePdbState(RegistrationOwner.from(context), serverId, name);
     }
 
     @MutationMapping
-    public PdbJob createPdb(@Argument CreatePdbInput input, GraphQLContext context) {
-        return pdbService.createPdb(RegistrationOwner.from(context), input);
+    public PdbJob createPdb(@Argument String serverId, @Argument CreatePdbInput input, GraphQLContext context) {
+        return pdbService.createPdb(RegistrationOwner.from(context), serverId, input);
     }
 
     @MutationMapping
-    public PdbJob dropPdb(@Argument String name, @Argument Boolean includingDatafiles, GraphQLContext context) {
-        return pdbService.dropPdb(RegistrationOwner.from(context), name, Boolean.TRUE.equals(includingDatafiles));
+    public PdbJob dropPdb(@Argument String serverId, @Argument String name, @Argument Boolean includingDatafiles, GraphQLContext context) {
+        return pdbService.dropPdb(RegistrationOwner.from(context), serverId, name, Boolean.TRUE.equals(includingDatafiles));
     }
 }

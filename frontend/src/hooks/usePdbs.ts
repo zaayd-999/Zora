@@ -15,7 +15,7 @@ export type UsePdbsReturn = {
 
 const AUTO_REFRESH_INTERVAL_MS = 10_000;
 
-export function usePdbs(): UsePdbsReturn {
+export function usePdbs(serverId: string): UsePdbsReturn {
   const [pdbs, setPdbs] = useState<Pdb[]>([]);
   const [pdbsLoading, setPdbsLoading] = useState(true);
   const [pdbsError, setPdbsError] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function usePdbs(): UsePdbsReturn {
 
     const fetchPdbs = async () => {
       try {
-        const data = await getPdbs();
+        const data = await getPdbs(serverId);
         if (!cancelled) { setPdbs(data); setPdbsError(null); }
       } catch (err: unknown) {
         if (!cancelled) setPdbsError(err instanceof Error ? err.message : 'Failed to load PDBs.');
@@ -52,7 +52,7 @@ export function usePdbs(): UsePdbsReturn {
 
     const fetchCdb = async () => {
       try {
-        const data = await getCdbInfo();
+        const data = await getCdbInfo(serverId);
         if (!cancelled) { setCdbInfo(data); setCdbError(null); }
       } catch (err: unknown) {
         if (!cancelled) setCdbError(err instanceof Error ? err.message : 'Failed to load CDB info.');
@@ -65,7 +65,7 @@ export function usePdbs(): UsePdbsReturn {
     void Promise.allSettled([fetchPdbs(), fetchCdb()]);
 
     return () => { cancelled = true; };
-  }, [fetchTick]);
+  }, [fetchTick,serverId]);
 
   // Auto-refresh timer
   useEffect(() => {

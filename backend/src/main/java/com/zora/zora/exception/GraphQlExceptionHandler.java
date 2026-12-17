@@ -5,12 +5,15 @@ import graphql.GraphQLError;
 import graphql.GraphqlErrorBuilder;
 import graphql.schema.DataFetchingEnvironment;
 import org.springframework.graphql.execution.DataFetcherExceptionResolverAdapter;
+import org.springframework.core.Ordered;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import java.sql.SQLException;
 import java.util.Map;
 
 @Component
+@Order(Ordered.HIGHEST_PRECEDENCE)
 public class GraphQlExceptionHandler extends DataFetcherExceptionResolverAdapter {
 
     @Override
