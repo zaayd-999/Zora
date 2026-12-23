@@ -14,7 +14,7 @@ import jakarta.validation.ConstraintViolationException;
 
 import java.util.List;
 
-public class OracleDataPumpServiceDemo {
+public class OracleDataPumpExportDemo {
 
     public static void main(String[] args) throws Exception {
 

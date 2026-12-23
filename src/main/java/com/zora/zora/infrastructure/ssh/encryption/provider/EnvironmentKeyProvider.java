@@ -7,13 +7,10 @@ import java.util.HashMap;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 
-import org.springframework.validation.annotation.Validated;
-
 import java.util.NoSuchElementException;
 
 import com.zora.zora.config.EnvLoader;
 
-@Validated
 public final class EnvironmentKeyProvider implements EncryptionKeyProvider {
     
     private final Map<Integer, SecretKey> keys;
@@ -28,16 +25,44 @@ public final class EnvironmentKeyProvider implements EncryptionKeyProvider {
     }
 
     private EnvironmentKeyProvider() {
+
         keys = new HashMap<>();
-        currentVersion = Integer.parseInt(EnvLoader.getInstance().get("ZORA_SSH_MASTER_KEY_CURRENT_VERSION"));
-        for (int i = 1 ; i<= currentVersion; i++) {
+
+        currentVersion = Integer.parseInt(
+                EnvLoader.getInstance()
+                        .get("ZORA_SSH_MASTER_KEY_CURRENT_VERSION")
+        );
+
+        if (currentVersion < 1) {
+            throw new IllegalStateException(
+                    "Current master key version must be positive"
+            );
+        }
+
+        for (int i = 1; i <= currentVersion; i++) {
+
             SecretKey key = loadKey(i);
-            if(key!=null) keys.put(i, key);
+
+            if (key != null) {
+                keys.put(i, key);
+            }
+        }
+
+        if (!keys.containsKey(currentVersion)) {
+            throw new IllegalStateException(
+                    "Current master key is missing"
+            );
         }
     }
 
     @Override
     public SecretKey getKey(int version) {
+        if (version < 1) {
+            throw new IllegalArgumentException(
+                    "Key version must be greater than or equal to 1"
+            );
+        }
+
         return Optional.ofNullable(keys.get(version))
             .orElseThrow(() -> new NoSuchElementException("No mapping for " + version));
     }

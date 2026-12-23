@@ -1,0 +1,4 @@
+{
+  "operationName": "Logout",
+  "query": "mutation Logout { logout { data extras { code message } } }"
+}

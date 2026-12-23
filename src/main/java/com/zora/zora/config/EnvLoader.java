@@ -41,6 +41,10 @@ public final class EnvLoader {
         return Holder.INSTANCE;
     }
 
+    public String getOrDefault(String key, String fallback) {
+        return variables.getOrDefault(key, fallback);
+    }
+
     public String get(String key) {
         String value = variables.get(key);
         if (value == null) {

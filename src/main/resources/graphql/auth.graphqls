@@ -3,11 +3,13 @@ extend type Query {
 }
 
 type Mutation {
-    register(input: RegisterInput!): ApiResponseAuth!
+    register(input: RegisterInput!): ApiResponseUser!
     login(input: LoginInput!): ApiResponseAuth!
     passwordRecovery(input: PasswordRecoveryInput!): ApiResponseBoolean!
     verifyResetCode(input: VerifyResetCodeInput!): ApiResponseBoolean!
-    resetPassword(input: ResetPasswordInput!): ApiResponseAuth!
+    resetPassword(input: ResetPasswordInput!): ApiResponseBoolean!
+    changePassword(input: ChangePasswordInput!): ApiResponseAuth!
+    logout: ApiResponseBoolean!
 }
 
 type User {
@@ -19,7 +21,6 @@ type User {
 
 type AuthPayload {
     accessToken: String!
-    refreshToken: String!
     user: User!
 }
 
@@ -35,6 +36,11 @@ type ApiResponseAuth {
 
 type ApiResponseBoolean {
     data: Boolean!
+    extras: ApiResponseInfo!
+}
+
+type ApiResponseUser {
+    data: User!
     extras: ApiResponseInfo!
 }
 
@@ -61,4 +67,9 @@ input VerifyResetCodeInput {
 input ResetPasswordInput {
     usernameOrEmail: String!
     password: String!
+}
+
+input ChangePasswordInput {
+    currentPassword: String!
+    newPassword: String!
 }

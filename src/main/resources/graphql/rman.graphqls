@@ -1,0 +1,41 @@
+enum RmanBackupType {
+  FULL
+  LEVEL_0
+  LEVEL_1_DIFFERENTIAL
+  LEVEL_1_CUMULATIVE
+  TABLESPACE
+  DATAFILE
+  CONTROLFILE
+  SPFILE
+  ARCHIVELOG
+}
+input RmanBackupInput {
+  type: RmanBackupType!
+  objects: [String!] = []
+  tag: String
+  compressed: Boolean! = false
+  plusArchivelog: Boolean! = false
+}
+type RmanExecutionResult {
+  stdout: String!
+  stderr: String!
+  exitCode: Int
+  durationMillis: String!
+  timedOut: Boolean!
+  truncated: Boolean!
+  errors: [String!]!
+  successful: Boolean!
+}
+extend type Query {
+  rmanListBackups(oracleServerId: ID!): RmanExecutionResult!
+  rmanConfiguration(oracleServerId: ID!): RmanExecutionResult!
+  rmanSchema(oracleServerId: ID!): RmanExecutionResult!
+  rmanObsoleteBackups(oracleServerId: ID!): RmanExecutionResult!
+}
+extend type Mutation {
+  rmanBackup(oracleServerId: ID!, input: RmanBackupInput!, timeoutSeconds: Int = 1800): RmanExecutionResult!
+  rmanCrosscheck(oracleServerId: ID!, timeoutSeconds: Int = 300): RmanExecutionResult!
+  rmanValidateDatabase(oracleServerId: ID!, timeoutSeconds: Int = 1800): RmanExecutionResult!
+  rmanValidateRestore(oracleServerId: ID!, timeoutSeconds: Int = 1800): RmanExecutionResult!
+  rmanRestoreAndRecover(oracleServerId: ID!, confirmed: Boolean!, timeoutSeconds: Int = 1800): RmanExecutionResult!
+}

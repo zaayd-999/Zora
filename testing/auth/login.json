@@ -1,0 +1,10 @@
+{
+  "operationName": "Login",
+  "query": "mutation Login($input: LoginInput!) { login(input: $input) { data { accessToken user { id username email createdAt } } extras { code message } } }",
+  "variables": {
+    "input": {
+      "usernameOrEmail": "testuser",
+      "password": "ExamplePassword123!"
+    }
+  }
+}

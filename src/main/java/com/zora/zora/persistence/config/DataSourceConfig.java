@@ -9,6 +9,10 @@ import com.zora.zora.auth.persistence.DeviceKindReadConverter;
 import com.zora.zora.auth.persistence.DeviceKindWriteConverter;
 import com.zora.zora.auth.persistence.VerificationCodeTypeReadConverter;
 import com.zora.zora.auth.persistence.VerificationCodeTypeWriteConverter;
+import com.zora.zora.infrastructure.ssh.persistence.SSHKeyAlgorithmReadConverter;
+import com.zora.zora.infrastructure.ssh.persistence.SSHKeyAlgorithmWriteConverter;
+import com.zora.zora.infrastructure.ssh.persistence.SSHServerStatusReadConverter;
+import com.zora.zora.infrastructure.ssh.persistence.SSHServerStatusWriteConverter;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -45,7 +49,11 @@ public class DataSourceConfig extends AbstractJdbcConfiguration {
                 new DeviceKindReadConverter(),
                 new DeviceKindWriteConverter(),
                 new VerificationCodeTypeReadConverter(),
-                new VerificationCodeTypeWriteConverter()
+                new VerificationCodeTypeWriteConverter(),
+                new SSHServerStatusReadConverter(),
+                new SSHServerStatusWriteConverter(),
+                new SSHKeyAlgorithmReadConverter(),
+                new SSHKeyAlgorithmWriteConverter()
         );
     }
 }

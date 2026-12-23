@@ -1,0 +1,11 @@
+{
+  "operationName": "Register",
+  "query": "mutation Register($input: RegisterInput!) { register(input: $input) { data { id username email createdAt } extras { code message } } }",
+  "variables": {
+    "input": {
+      "username": "testuser",
+      "email": "testuser@example.com",
+      "password": "ExamplePassword123!"
+    }
+  }
+}

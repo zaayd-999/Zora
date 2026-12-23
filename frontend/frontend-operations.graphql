@@ -1,0 +1,17 @@
+query rmanListBackups($serverId: ID!) { rmanListBackups(serverId: $serverId) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+query rmanConfiguration($serverId: ID!) { rmanConfiguration(serverId: $serverId) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+query rmanSchema($serverId: ID!) { rmanSchema(serverId: $serverId) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+query rmanObsoleteBackups($serverId: ID!) { rmanObsoleteBackups(serverId: $serverId) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+mutation rmanCrosscheck($serverId: ID!, $timeoutSeconds: Int) { rmanCrosscheck(serverId: $serverId, timeoutSeconds: $timeoutSeconds) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+mutation rmanValidateDatabase($serverId: ID!, $timeoutSeconds: Int) { rmanValidateDatabase(serverId: $serverId, timeoutSeconds: $timeoutSeconds) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+mutation rmanValidateRestore($serverId: ID!, $timeoutSeconds: Int) { rmanValidateRestore(serverId: $serverId, timeoutSeconds: $timeoutSeconds) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+mutation Backup($serverId: ID!, $input: RmanBackupInput!, $timeoutSeconds: Int) { rmanBackup(serverId: $serverId, input: $input, timeoutSeconds: $timeoutSeconds) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }
+
+mutation Restore($serverId: ID!, $confirmed: Boolean!, $timeoutSeconds: Int) { rmanRestoreAndRecover(serverId: $serverId, confirmed: $confirmed, timeoutSeconds: $timeoutSeconds) { successful exitCode durationMillis timedOut truncated errors stdout stderr } }

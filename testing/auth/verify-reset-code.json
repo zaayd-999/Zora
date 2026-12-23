@@ -1,0 +1,10 @@
+{
+  "operationName": "VerifyResetCode",
+  "query": "mutation VerifyResetCode($input: VerifyResetCodeInput!) { verifyResetCode(input: $input) { data extras { code message } } }",
+  "variables": {
+    "input": {
+      "usernameOrEmail": "testuser",
+      "code": "{{passwordRecoveryCode}}"
+    }
+  }
+}

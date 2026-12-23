@@ -1,0 +1,43 @@
+input OracleRegistrationInput {
+ name: String!
+ host: String!
+ port: Int = 1521
+ serviceName: String!
+ oracleSid: String!
+ oracleHome: String!
+ username: String!
+ password: String!
+ sshServerId: ID
+}
+type OracleServerView {
+ id: ID!
+ sshServerId: ID
+ name: String!
+ host: String!
+ port: Int!
+ serviceName: String!
+ oracleSid: String
+ oracleHome: String
+ username: String
+ status: String!
+ createdAt: String!
+ verifiedAt: String
+}
+type OracleContainerOption {
+ name: String!
+ openMode: String!
+}
+type OracleContainerCatalog {
+ current: String!
+ containers: [OracleContainerOption!]!
+}
+extend type Query {
+ oracleContainers(serverId: ID!): OracleContainerCatalog!
+ oracleServers: [OracleServerView!]!
+ oracleServer(id: ID!): OracleServerView!
+}
+extend type Mutation {
+ registerOracleServer(input: OracleRegistrationInput!): OracleServerView!
+ verifyOracleServer(id: ID!): OracleServerView!
+ deleteOracleServer(id: ID!): Boolean!
+}

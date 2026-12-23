@@ -1,0 +1,4 @@
+{
+  "operationName": "Me",
+  "query": "query Me { me { id username email createdAt } }"
+}
